@@ -97,6 +97,7 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(response, 'سجل أوامر الصرف')
         self.assertContains(response, reverse('treasury_monthly_report'))
         self.assertContains(response, '>تقارير</a>', html=False)
+        self.assertContains(response, '<button type="button" onclick="printTreasuryRegister()">تصدير PDF</button>', html=True)
         self.assertContains(response, 'treasury-menu-back')
         self.assertContains(response, 'printTreasuryRegister()')
         self.assertContains(response, 'اسم الأكاديمية / الحجز اليومي / دخل الكافيتريا')
