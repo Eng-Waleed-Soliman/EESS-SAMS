@@ -150,6 +150,11 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(report, 'إجمالي البند: 2500')
         self.assertContains(report, 'إجمالي البند: 700')
         self.assertContains(report, 'printTreasuryMonthlyReport()')
+        self.assertContains(report, 'data-report-target="supplyOrdersSection"')
+        self.assertContains(report, 'data-report-target="disbursementOrdersSection"')
+        self.assertContains(report, 'id="supplyOrdersSection"')
+        self.assertContains(report, 'id="disbursementOrdersSection"')
+        self.assertContains(report, 'showMonthlyReportSection')
         self.assertEqual(report.context['supply_total'], 2500)
         self.assertEqual(report.context['disbursement_total'], 700)
 

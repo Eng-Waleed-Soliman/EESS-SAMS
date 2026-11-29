@@ -1215,8 +1215,11 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(list_response, 'registerSignatureName')
         self.assertContains(list_response, 'registerEmployeeNames')
         self.assertContains(list_response, 'voucher-register-toolbar')
+        self.assertContains(list_response, 'voucher-menu-toggle')
+        self.assertContains(list_response, 'id="voucherMenu"')
         self.assertContains(list_response, 'رجوع للحسابات')
         self.assertContains(list_response, 'تصدير PDF')
+        self.assertNotContains(list_response, 'printVoucherRegister(false)')
         self.assertContains(list_response, 'مدير التشغيل')
 
         response = self.client.post(reverse('financial_voucher_update', args=[voucher.pk]), {
