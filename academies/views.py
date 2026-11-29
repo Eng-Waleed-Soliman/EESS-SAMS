@@ -6133,27 +6133,38 @@ def company_management_home(request):
 
 
 def _treasury_income_details(voucher, source, allocation=None, academy=None):
+    if academy is not None:
+        return f'نوع المبلغ: {voucher.get_academy_payment_kind_display()}'
+    if allocation is not None and source == FinancialVoucher.SOURCE_DAILY_BOOKING:
+        date_from = (
+            allocation.daily_booking_date_from
+        )
+        date_to = (
+            allocation.daily_booking_date_to
+        )
+        if date_from and date_to:
+            return f'فترة الحجز اليومي من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
+        return 'توريد دخل الحجز اليومي'
+    if allocation is not None and source == FinancialVoucher.SOURCE_CAFETERIA:
+        return 'توريد إيراد الكافيتريا'
+    if allocation is not None and source == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
+        return f'نوع المبلغ: {voucher.get_academy_payment_kind_display()}'
+
+    # السجلات القديمة لا تحتوي دائمًا على تفاصيل منفصلة لكل مصدر؛ نعرض بيانها
+    # المحفوظ كما هو، بينما السجلات الحديثة أعلاه تعرض بيان كل مصدر فقط.
     statement = (voucher.statement or '').strip()
     if statement:
         return statement
-    if academy is not None:
-        return f'{voucher.get_academy_payment_kind_display()} للأكاديمية {academy.name}'
     if source == FinancialVoucher.SOURCE_DAILY_BOOKING:
-        date_from = (
-            allocation.daily_booking_date_from if allocation
-            else voucher.daily_booking_date_from
-        )
-        date_to = (
-            allocation.daily_booking_date_to if allocation
-            else voucher.daily_booking_date_to
-        )
+        date_from = voucher.daily_booking_date_from
+        date_to = voucher.daily_booking_date_to
         if date_from and date_to:
-            return f'دخل الحجز اليومي من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
-        return 'دخل الحجز اليومي'
+            return f'فترة الحجز اليومي من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
+        return 'توريد دخل الحجز اليومي'
     if source == FinancialVoucher.SOURCE_CAFETERIA:
-        return 'دخل الكافيتريا'
+        return 'توريد إيراد الكافيتريا'
     if source == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
-        return voucher.get_academy_payment_kind_display()
+        return f'نوع المبلغ: {voucher.get_academy_payment_kind_display()}'
     return '-'
 
 
