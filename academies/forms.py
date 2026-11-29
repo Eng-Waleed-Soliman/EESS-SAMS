@@ -2059,15 +2059,29 @@ class AllocatedAmountCategoryForm(forms.ModelForm):
 
 
 class AllocatedAmountTransactionForm(forms.ModelForm):
+    income_source = forms.ChoiceField(
+        label='مصدر الدخل',
+        choices=FinancialVoucher.INCOME_SOURCE_CHOICES,
+        required=False,
+        widget=forms.RadioSelect,
+    )
+
     class Meta:
         model = AllocatedAmountTransaction
-        fields = ['category', 'amount', 'transaction_date', 'statement']
+        fields = ['income_source', 'category', 'amount', 'transaction_date', 'statement']
         widgets = {
             'category': forms.Select(attrs={'class': 'form-select'}),
             'amount': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '1'}),
             'transaction_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'statement': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
         }
+
+    def __init__(self, *args, transaction_type=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if transaction_type == AllocatedAmountTransaction.TYPE_SUPPLY:
+            self.fields['income_source'].required = True
+        else:
+            self.fields.pop('income_source', None)
 
     def clean_amount(self):
         amount = self.cleaned_data.get('amount') or 0

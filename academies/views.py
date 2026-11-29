@@ -6436,6 +6436,7 @@ def allocated_amount_transaction_create(request, transaction_type):
     form = AllocatedAmountTransactionForm(
         request.POST or None,
         initial={'transaction_date': date.today()},
+        transaction_type=transaction_type,
     )
     if request.method == 'POST' and form.is_valid():
         transaction = form.save(commit=False)

@@ -28,7 +28,14 @@ class AllocatedAmountsTests(TestCase):
 
     def test_supply_and_disbursement_registers_are_separate_from_income(self):
         supply_url = reverse('allocated_amount_transaction_create', args=['supply'])
+        supply_form = self.client.get(supply_url)
+        self.assertContains(supply_form, 'مصدر الدخل')
+        self.assertContains(supply_form, 'الأكاديميات الرياضية')
+        self.assertContains(supply_form, 'الحجز اليومي')
+        self.assertContains(supply_form, 'دخل الكافيتريا')
+        self.assertContains(supply_form, 'Egyptian English Sports Services')
         response = self.client.post(supply_url, {
+            'income_source': 'sports_academies',
             'category': self.category.pk,
             'amount': 5000,
             'transaction_date': '2026-11-20',
@@ -36,6 +43,8 @@ class AllocatedAmountsTests(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         disbursement_url = reverse('allocated_amount_transaction_create', args=['disbursement'])
+        disbursement_form = self.client.get(disbursement_url)
+        self.assertNotContains(disbursement_form, 'name="income_source"')
         response = self.client.post(disbursement_url, {
             'category': self.category.pk,
             'amount': 1200,
@@ -44,12 +53,15 @@ class AllocatedAmountsTests(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(AllocatedAmountTransaction.objects.count(), 2)
+        supply_transaction = AllocatedAmountTransaction.objects.get(transaction_type='supply')
+        self.assertEqual(supply_transaction.income_source, 'sports_academies')
 
         supply_register = self.client.get(reverse('allocated_amount_register'), {
             'tab': 'supply', 'year': 2026, 'month': 11, 'branch_id': 'all',
         })
         self.assertContains(supply_register, 'سجل توريد المبالغ المخصصة')
         self.assertContains(supply_register, 'دفعة تطوير أولى')
+        self.assertContains(supply_register, 'الأكاديميات الرياضية')
         self.assertNotContains(supply_register, 'شراء خامات تطوير')
         self.assertEqual(supply_register.context['register_total'], 5000)
 

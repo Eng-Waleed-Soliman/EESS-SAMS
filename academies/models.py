@@ -1512,6 +1512,12 @@ class AllocatedAmountTransaction(models.Model):
 
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='allocated_amount_transactions', verbose_name='الفرع')
     transaction_type = models.CharField(max_length=20, choices=TYPE_CHOICES, verbose_name='نوع الحركة')
+    income_source = models.CharField(
+        max_length=30,
+        choices=FinancialVoucher.INCOME_SOURCE_CHOICES,
+        blank=True,
+        verbose_name='مصدر الدخل',
+    )
     category = models.ForeignKey(AllocatedAmountCategory, on_delete=models.PROTECT, related_name='transactions', verbose_name='فئة المبلغ المخصص')
     amount = models.PositiveIntegerField(verbose_name='المبلغ المالي')
     transaction_date = models.DateField(verbose_name='التاريخ')
