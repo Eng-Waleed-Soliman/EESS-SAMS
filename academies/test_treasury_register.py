@@ -55,6 +55,37 @@ class TreasuryRegisterTests(TestCase):
         self.assertNotContains(response, '>عرض</button>', html=False)
 
     def test_supply_and_disbursement_tabs_and_review_flow(self):
+        daily_voucher = FinancialVoucher.objects.create(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY, amount=600,
+            income_source=FinancialVoucher.SOURCE_DAILY_BOOKING,
+            statement='', voucher_date=date(2026, 11, 11),
+            signature_title='مدير النشاط الرياضي', created_by=self.user,
+        )
+        FinancialVoucherIncomeAllocation.objects.create(
+            voucher=daily_voucher,
+            source=FinancialVoucher.SOURCE_DAILY_BOOKING,
+            amount=600,
+            daily_booking_date_from=date(2026, 11, 1),
+            daily_booking_date_to=date(2026, 11, 10),
+        )
+        cafeteria_voucher = FinancialVoucher.objects.create(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY, amount=300,
+            income_source=FinancialVoucher.SOURCE_CAFETERIA,
+            statement='مبيعات الوردية المسائية', voucher_date=date(2026, 11, 11),
+            signature_title='مدير النشاط الرياضي', created_by=self.user,
+        )
+        FinancialVoucherIncomeAllocation.objects.create(
+            voucher=cafeteria_voucher,
+            source=FinancialVoucher.SOURCE_CAFETERIA,
+            amount=300,
+        )
+        FinancialVoucher.objects.create(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY, amount=400,
+            income_source=FinancialVoucher.SOURCE_SPORTS_ACADEMIES,
+            statement='قيمة إيجار أكاديمية أبطال عن الشهر',
+            voucher_date=date(2026, 11, 9),
+            signature_title='مدير النشاط الرياضي', created_by=self.user,
+        )
         treasury_url = reverse('treasury_register')
         response = self.client.get(treasury_url, {
             'tab': 'supply', 'month': '2026-11', 'branch_id': 'all',
@@ -65,8 +96,15 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(response, 'سجل أوامر التوريد')
         self.assertContains(response, 'سجل أوامر الصرف')
         self.assertContains(response, 'treasury-menu-back')
+        self.assertContains(response, 'printTreasuryRegister()')
+        self.assertContains(response, 'اسم الأكاديمية / الحجز اليومي / دخل الكافيتريا')
+        self.assertContains(response, 'توريد أكاديمية')
+        self.assertContains(response, 'الحجز اليومي')
+        self.assertContains(response, 'دخل الحجز اليومي من 01/11/2026 إلى 10/11/2026')
+        self.assertContains(response, 'دخل الكافيتريا')
+        self.assertContains(response, 'مبيعات الوردية المسائية')
         self.assertNotContains(response, 'treasury-tabs')
-        for heading in ['التاريخ', 'اسم البند', 'البيان', 'المبلغ المالي']:
+        for heading in ['التاريخ', 'البيان', 'المبلغ المالي']:
             self.assertContains(response, heading)
 
         review_response = self.client.post(reverse('treasury_review', args=[self.supply.pk]), {

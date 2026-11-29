@@ -6132,7 +6132,32 @@ def company_management_home(request):
     return redirect('shareholder_list')
 
 
-def _treasury_supply_rows(vouchers):
+def _treasury_income_details(voucher, source, allocation=None, academy=None):
+    statement = (voucher.statement or '').strip()
+    if statement:
+        return statement
+    if academy is not None:
+        return f'{voucher.get_academy_payment_kind_display()} للأكاديمية {academy.name}'
+    if source == FinancialVoucher.SOURCE_DAILY_BOOKING:
+        date_from = (
+            allocation.daily_booking_date_from if allocation
+            else voucher.daily_booking_date_from
+        )
+        date_to = (
+            allocation.daily_booking_date_to if allocation
+            else voucher.daily_booking_date_to
+        )
+        if date_from and date_to:
+            return f'دخل الحجز اليومي من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
+        return 'دخل الحجز اليومي'
+    if source == FinancialVoucher.SOURCE_CAFETERIA:
+        return 'دخل الكافيتريا'
+    if source == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
+        return voucher.get_academy_payment_kind_display()
+    return '-'
+
+
+def _treasury_supply_rows(vouchers, academy_names=()):
     rows = []
     for voucher in vouchers:
         academy_allocations = list(voucher.academy_allocations.all())
@@ -6141,7 +6166,12 @@ def _treasury_supply_rows(vouchers):
             rows.append({
                 'voucher': voucher,
                 'date': voucher.voucher_date,
-                'source': f'{voucher.get_academy_payment_kind_display()} - {allocation.academy.name}',
+                'source': allocation.academy.name,
+                'details': _treasury_income_details(
+                    voucher,
+                    FinancialVoucher.SOURCE_SPORTS_ACADEMIES,
+                    academy=allocation.academy,
+                ),
                 'amount': allocation.amount,
             })
         for allocation in income_allocations:
@@ -6154,13 +6184,25 @@ def _treasury_supply_rows(vouchers):
                 'voucher': voucher,
                 'date': voucher.voucher_date,
                 'source': allocation.get_source_display(),
+                'details': _treasury_income_details(
+                    voucher, allocation.source, allocation=allocation,
+                ),
                 'amount': allocation.amount,
             })
         if not academy_allocations and not income_allocations:
+            legacy_source = voucher.income_source
+            source_label = voucher.get_income_source_display() or 'غير محدد'
+            if legacy_source == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
+                statement_key = (voucher.statement or '').casefold()
+                matched_academies = [
+                    name for name in academy_names if name.casefold() in statement_key
+                ]
+                source_label = '، '.join(matched_academies) or 'دخل الأكاديميات الرياضية'
             rows.append({
                 'voucher': voucher,
                 'date': voucher.voucher_date,
-                'source': voucher.get_income_source_display() or voucher.statement,
+                'source': source_label,
+                'details': _treasury_income_details(voucher, legacy_source),
                 'amount': voucher.amount,
             })
     return rows
@@ -6187,12 +6229,15 @@ def treasury_register(request):
     if not all_branches:
         vouchers = vouchers.filter(branch=active_branch)
     vouchers = list(vouchers.order_by('-voucher_date', '-id'))
+    academy_names = Academy.objects.order_by('-name').values_list('name', flat=True)
+    if not all_branches:
+        academy_names = academy_names.filter(branch=active_branch)
     return render(request, 'academies/treasury_register.html', {
         'selected_tab': selected_tab,
         'month_value': month_value,
         'active_branch': active_branch,
         'active_branch_is_all': all_branches,
-        'supply_rows': _treasury_supply_rows(vouchers) if selected_tab == FinancialVoucher.TYPE_SUPPLY else [],
+        'supply_rows': _treasury_supply_rows(vouchers, academy_names) if selected_tab == FinancialVoucher.TYPE_SUPPLY else [],
         'disbursement_rows': vouchers if selected_tab == FinancialVoucher.TYPE_DISBURSEMENT else [],
     })
 
