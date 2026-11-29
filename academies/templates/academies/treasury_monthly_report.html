@@ -1,0 +1,90 @@
+{% extends 'academies/base.html' %}
+{% block content %}
+<div class="monthly-report-actions d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3 no-print">
+  <h3 class="mb-0">التقرير الشهري المجمع للخزينة</h3>
+  <div class="d-flex gap-2 flex-wrap">
+    <button type="button" class="btn btn-danger" onclick="printTreasuryMonthlyReport()">تصدير PDF</button>
+    <a class="btn btn-secondary" href="{% url 'treasury_register' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">رجوع للخزينة</a>
+  </div>
+</div>
+
+<div class="card p-3 mb-4 no-print">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label fw-bold">الشهر</label>
+      <input type="month" name="month" value="{{ month_value }}" class="form-control" onchange="this.form.submit()">
+    </div>
+    <div class="col-md-5">
+      <label class="form-label fw-bold">الفرع</label>
+      <select name="branch_id" class="form-select" onchange="this.form.submit()">
+        <option value="all" {% if active_branch_is_all %}selected{% endif %}>كل الفروع</option>
+        {% for branch in available_branches %}<option value="{{ branch.pk }}" {% if active_branch and active_branch.pk == branch.pk %}selected{% endif %}>{{ branch.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+<section class="treasury-monthly-sheet">
+  <header class="monthly-sheet-header">
+    <div>
+      {% if app_settings and app_settings.company_logo_name %}<img src="{% url 'persistent_media' 'branding' app_settings.pk 'company_logo' %}" alt="الشعار">
+      {% elif app_settings and app_settings.company_logo %}<img src="{{ app_settings.company_logo.url }}" alt="الشعار">{% endif %}
+    </div>
+    <div class="text-center">
+      <h2>التقرير الشهري المجمع لأوامر التوريد والصرف</h2>
+      <p>الشهر: {{ month_value }} &nbsp;—&nbsp; الفرع: {% if active_branch_is_all %}كل الفروع{% else %}{{ active_branch.display_name }}{% endif %}</p>
+    </div>
+    <div class="monthly-print-date">تاريخ التقرير: {{ print_date|date:'d/m/Y' }}</div>
+  </header>
+
+  <div class="monthly-summary-grid">
+    <div class="monthly-summary-card supply"><span>إجمالي أوامر التوريد</span><strong>{{ supply_total }}</strong></div>
+    <div class="monthly-summary-card disbursement"><span>إجمالي أوامر الصرف</span><strong>{{ disbursement_total }}</strong></div>
+  </div>
+
+  <section class="monthly-report-section supply-section">
+    <h3>أوامر التوريد</h3>
+    {% for group in supply_groups %}
+    <article class="monthly-item-group">
+      <div class="monthly-item-title"><span>{{ group.name }}</span><strong>إجمالي البند: {{ group.total }}</strong></div>
+      <div class="table-responsive">
+        <table class="table text-center align-middle monthly-details-table">
+          <thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ المالي</th></tr></thead>
+          <tbody>
+            {% for row in group.rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.details }}</td><td>{{ row.amount }}</td></tr>{% endfor %}
+          </tbody>
+          <tfoot><tr><th colspan="2">إجمالي {{ group.name }}</th><th>{{ group.total }}</th></tr></tfoot>
+        </table>
+      </div>
+    </article>
+    {% empty %}<p class="monthly-empty">لا توجد أوامر توريد في الشهر المختار.</p>{% endfor %}
+  </section>
+
+  <section class="monthly-report-section disbursement-section">
+    <h3>أوامر الصرف</h3>
+    {% for group in disbursement_groups %}
+    <article class="monthly-item-group">
+      <div class="monthly-item-title"><span>{{ group.name }}</span><strong>إجمالي البند: {{ group.total }}</strong></div>
+      <div class="table-responsive">
+        <table class="table text-center align-middle monthly-details-table">
+          <thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ المالي</th></tr></thead>
+          <tbody>
+            {% for row in group.rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.details }}</td><td>{{ row.amount }}</td></tr>{% endfor %}
+          </tbody>
+          <tfoot><tr><th colspan="2">إجمالي {{ group.name }}</th><th>{{ group.total }}</th></tr></tfoot>
+        </table>
+      </div>
+    </article>
+    {% empty %}<p class="monthly-empty">لا توجد أوامر صرف في الشهر المختار.</p>{% endfor %}
+  </section>
+</section>
+
+<style>
+.treasury-monthly-sheet{background:#fff;border-radius:20px;padding:28px;box-shadow:0 12px 30px rgba(15,23,42,.08);color:#172033}.monthly-sheet-header{display:grid;grid-template-columns:150px 1fr 150px;align-items:center;gap:18px;padding-bottom:18px;border-bottom:3px solid #2563eb}.monthly-sheet-header img{max-width:90px;max-height:82px;object-fit:contain}.monthly-sheet-header h2{font-size:28px;font-weight:900;margin:0 0 9px}.monthly-sheet-header p{font-weight:800;margin:0;color:#475569}.monthly-print-date{font-size:13px;text-align:left;color:#64748b}.monthly-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}.monthly-summary-card{padding:20px;border-radius:16px;text-align:center;border:1px solid}.monthly-summary-card span{display:block;font-weight:800;margin-bottom:8px}.monthly-summary-card strong{font-size:30px}.monthly-summary-card.supply{background:#ecfdf5;border-color:#86efac;color:#166534}.monthly-summary-card.disbursement{background:#fff7ed;border-color:#fdba74;color:#9a3412}.monthly-report-section{margin-top:28px}.monthly-report-section>h3{text-align:center;font-weight:900;padding:12px;border-radius:12px;margin-bottom:16px}.supply-section>h3{background:#dcfce7;color:#166534}.disbursement-section>h3{background:#ffedd5;color:#9a3412}.monthly-item-group{border:1px solid #dbe5f1;border-radius:14px;overflow:hidden;margin-bottom:18px;break-inside:avoid}.monthly-item-title{display:flex;justify-content:space-between;gap:15px;padding:13px 18px;background:#f1f5f9;font-size:18px;font-weight:900}.monthly-details-table{margin:0}.monthly-details-table th,.monthly-details-table td{padding:10px;border-color:#dbe5f1}.monthly-details-table tfoot th{background:#eff6ff;color:#1e3a8a}.monthly-empty{text-align:center;padding:25px;border:1px dashed #cbd5e1;border-radius:12px;color:#64748b;font-weight:700}
+@media(max-width:768px){.monthly-sheet-header{grid-template-columns:1fr;text-align:center}.monthly-print-date{text-align:center}.monthly-summary-grid{grid-template-columns:1fr}.monthly-item-title{flex-direction:column;text-align:center}.treasury-monthly-sheet{padding:15px}}
+@media print{@page{size:A4 portrait;margin:9mm}.sidebar,.no-print{display:none!important}main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}.treasury-monthly-sheet{box-shadow:none!important;border-radius:0!important;padding:0!important}.monthly-sheet-header{grid-template-columns:110px 1fr 110px}.monthly-sheet-header h2{font-size:20px}.monthly-summary-grid{margin:14px 0;gap:10px}.monthly-summary-card{padding:10px}.monthly-summary-card strong{font-size:22px}.monthly-report-section{margin-top:15px}.monthly-report-section>h3{font-size:18px;padding:8px;margin-bottom:10px}.monthly-item-group{margin-bottom:10px}.monthly-item-title{padding:7px 10px;font-size:14px}.monthly-details-table{width:100%!important;min-width:0!important;font-size:10px!important}.monthly-details-table th,.monthly-details-table td{padding:5px!important;white-space:normal!important}}
+</style>
+<script>
+function printTreasuryMonthlyReport(){const oldTitle=document.title;document.title='التقرير الشهري المجمع للخزينة - {{ month_value }}';window.print();window.setTimeout(function(){document.title=oldTitle;},500);}
+</script>
+{% endblock %}

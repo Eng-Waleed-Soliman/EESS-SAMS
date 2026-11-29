@@ -3,12 +3,14 @@
 <div class="treasury-heading d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2 no-print">
   <h3>تقرير أوامر الصرف والتوريد</h3>
   <div class="d-flex gap-2 align-items-center">
+    <a class="btn btn-primary" href="{% url 'treasury_monthly_report' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">تقارير</a>
     <button type="button" class="btn btn-danger" onclick="printTreasuryRegister()">تصدير PDF</button>
     <div class="treasury-menu-wrap">
     <button id="treasuryMenuToggle" type="button" class="treasury-menu-toggle" aria-expanded="false" aria-controls="treasuryMenu" aria-label="فتح قائمة التقرير"><span></span><span></span><span></span></button>
     <div id="treasuryMenu" class="treasury-menu" hidden>
       <a href="?tab=supply&amp;month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">سجل أوامر التوريد</a>
       <a href="?tab=disbursement&amp;month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">سجل أوامر الصرف</a>
+      <a href="{% url 'treasury_monthly_report' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">التقرير الشهري المجمع</a>
       <a class="treasury-menu-back" href="{% url 'accounts_home' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">رجوع</a>
     </div>
     </div>

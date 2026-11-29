@@ -6208,6 +6208,20 @@ def _treasury_supply_rows(vouchers, academy_names=()):
     return rows
 
 
+def _treasury_group_rows(rows):
+    groups = {}
+    for row in rows:
+        item_name = row.get('source') or 'غير محدد'
+        group = groups.setdefault(item_name, {
+            'name': item_name,
+            'rows': [],
+            'total': 0,
+        })
+        group['rows'].append(row)
+        group['total'] += int(row.get('amount') or 0)
+    return list(groups.values())
+
+
 @login_required
 def treasury_register(request):
     denied = _voucher_access_or_redirect(request)
@@ -6239,6 +6253,52 @@ def treasury_register(request):
         'active_branch_is_all': all_branches,
         'supply_rows': _treasury_supply_rows(vouchers, academy_names) if selected_tab == FinancialVoucher.TYPE_SUPPLY else [],
         'disbursement_rows': vouchers if selected_tab == FinancialVoucher.TYPE_DISBURSEMENT else [],
+    })
+
+
+@login_required
+def treasury_monthly_report(request):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    _, _, start, end, month_value = _month_bounds(request.GET.get('month'))
+    active_branch, all_branches = selected_branch(request)
+    vouchers = FinancialVoucher.objects.select_related(
+        'created_by', 'reviewed_by', 'expense_category',
+    ).prefetch_related(
+        'academy_allocations__academy', 'income_allocations',
+    ).filter(voucher_date__range=(start, end))
+    if not all_branches:
+        vouchers = vouchers.filter(branch=active_branch)
+    vouchers = list(vouchers.order_by('-voucher_date', '-id'))
+
+    academy_names = Academy.objects.order_by('-name').values_list('name', flat=True)
+    if not all_branches:
+        academy_names = academy_names.filter(branch=active_branch)
+    supply_rows = _treasury_supply_rows(
+        [voucher for voucher in vouchers if voucher.voucher_type == FinancialVoucher.TYPE_SUPPLY],
+        academy_names,
+    )
+    disbursement_rows = [
+        {
+            'voucher': voucher,
+            'date': voucher.voucher_date,
+            'source': voucher.expense_category.name if voucher.expense_category else 'غير محدد',
+            'details': voucher.statement or '-',
+            'amount': voucher.amount,
+        }
+        for voucher in vouchers
+        if voucher.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT
+    ]
+    return render(request, 'academies/treasury_monthly_report.html', {
+        'month_value': month_value,
+        'active_branch': active_branch,
+        'active_branch_is_all': all_branches,
+        'supply_groups': _treasury_group_rows(supply_rows),
+        'disbursement_groups': _treasury_group_rows(disbursement_rows),
+        'supply_total': sum(int(row['amount'] or 0) for row in supply_rows),
+        'disbursement_total': sum(int(row['amount'] or 0) for row in disbursement_rows),
+        'print_date': date.today(),
     })
 
 
