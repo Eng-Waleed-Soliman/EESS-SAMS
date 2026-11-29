@@ -47,6 +47,7 @@ urlpatterns = [
     path('daily-income/', views.daily_income, name='daily_income'),
     path('accounts/', views.accounts_home, name='accounts_home'),
     path('accounts/treasury/', views.treasury_register, name='treasury_register'),
+    path('accounts/deposit-vouchers/', views.academy_deposit_voucher_report, name='academy_deposit_voucher_report'),
     path('accounts/treasury/<int:pk>/review/', views.treasury_review, name='treasury_review'),
     path('accounts/payroll-adjustments/<str:kind>/', views.payroll_adjustments, name='payroll_adjustments'),
     path('accounts/payroll-adjustments/<str:kind>/<int:pk>/', views.payroll_adjustments, name='payroll_adjustment_edit'),

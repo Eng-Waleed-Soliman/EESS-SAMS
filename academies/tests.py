@@ -1112,6 +1112,7 @@ class ApplicationFlowsTests(TestCase):
         signer = Employee.objects.create(name='أحمد محمود', job_title='المدير المالي')
         sports_manager = Employee.objects.create(name='حسين البيسوني', job_title='المدير الرياضي')
         operations_manager = Employee.objects.create(name='وليد سليمان', job_title='مدير التشغيل')
+        expense_category = ExpenseCategory.objects.create(name='مستلزمات تشغيل')
 
         reports_response = self.client.get(reverse('reports_home'))
         self.assertNotContains(reports_response, reverse('financial_voucher_create', args=['disbursement']))
@@ -1135,6 +1136,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(create_screen, operations_manager.name)
         self.assertContains(create_screen, 'مستند A5')
         response = self.client.post(disbursement_url, {
+            'expense_category': expense_category.pk,
             'amount': 1250,
             'statement': 'شراء مستلزمات تشغيل',
             'voucher_date': today.isoformat(),
@@ -1218,6 +1220,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(list_response, 'مدير التشغيل')
 
         response = self.client.post(reverse('financial_voucher_update', args=[voucher.pk]), {
+            'expense_category': expense_category.pk,
             'amount': voucher.amount,
             'statement': voucher.statement,
             'voucher_date': voucher.voucher_date.isoformat(),
@@ -1256,6 +1259,8 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(create_screen, 'الحجز اليومي')
         self.assertContains(create_screen, 'دخل الكافيتريا')
         self.assertContains(create_screen, 'id="academyIncomeSection"')
+        self.assertContains(create_screen, 'إيجار شهري')
+        self.assertContains(create_screen, 'مبلغ تأمين')
         self.assertContains(create_screen, academy_one.name)
         self.assertContains(create_screen, academy_two.name)
 
@@ -1270,6 +1275,7 @@ class ApplicationFlowsTests(TestCase):
                 FinancialVoucher.SOURCE_CAFETERIA,
             ],
             'academies': [academy_one.pk, academy_two.pk],
+            'academy_payment_kind': FinancialVoucher.ACADEMY_PAYMENT_RENT,
             'academy_allocations': json.dumps(allocations),
             'daily_booking_amount': 300,
             'daily_booking_date_from': date.today().isoformat(),
@@ -1283,6 +1289,7 @@ class ApplicationFlowsTests(TestCase):
         voucher = FinancialVoucher.objects.get(voucher_type=FinancialVoucher.TYPE_SUPPLY)
         self.assertRedirects(response, reverse('financial_voucher_detail', args=[voucher.pk]))
         self.assertEqual(voucher.income_source, FinancialVoucher.SOURCE_SPORTS_ACADEMIES)
+        self.assertEqual(voucher.academy_payment_kind, FinancialVoucher.ACADEMY_PAYMENT_RENT)
         self.assertEqual(voucher.amount, 4000)
         self.assertEqual(voucher.income_allocations.count(), 3)
         saved_allocations = list(voucher.academy_allocations.order_by('amount'))
@@ -3480,6 +3487,7 @@ class ApplicationFlowsTests(TestCase):
         JobTitle.objects.create(name='المدير الرياضي')
         Employee.objects.create(name='مدير التشغيل المسجل', job_title='مدير التشغيل')
         Employee.objects.create(name='حسين البيسوني', job_title='المدير الرياضي')
+        expense_category = ExpenseCategory.objects.create(name='بند توقيع الحساب')
         for route in ['accounts_home', 'financial_voucher_list', 'reports_home']:
             with self.subTest(route=route):
                 response = self.client.get(reverse(route), {
@@ -3498,6 +3506,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertTrue(page.context['form'].fields['signature_title'].disabled)
         self.assertEqual(page.context['form'].initial['signature_name'], 'حسين البيسوني')
         response = self.client.post(create_url, {
+            'expense_category': expense_category.pk,
             'amount': 100, 'statement': 'اختبار توقيع الحساب', 'voucher_date': '2026-08-01',
             'signature_title': 'مدير التشغيل', 'signature_name': 'اسم غير صحيح',
         })

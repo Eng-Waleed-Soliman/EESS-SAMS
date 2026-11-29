@@ -23,7 +23,7 @@ from django.http import HttpResponse, Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from datetime import date, timedelta
-from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherIncomeAllocation, SecurityMovement
+from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
 from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, FoundingExpenseForm, ExpenseCategoryForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
 from .constants import OPERATION_SCREEN_PLACES, TIME_INDEX, SLOT_LABELS, WEEKDAY_AR, PERIOD_CHOICES, PERIOD_SLOT_RANGES, TIME_CHOICES
 from .models import AcademyPlayerMonthlySubscription
@@ -535,6 +535,7 @@ SIDEBAR_PERMISSION_MODULES = [
             'أمر صرف مبلغ مالي',
             'أمر توريد مبلغ مالي',
             'سجل أوامر الصرف والتوريد',
+            'تقرير مبالغ التأمين',
             'المصروفات',
             'تصدير PDF',
             'مرتبات الموظفين والبونص',
@@ -5107,7 +5108,7 @@ def financial_voucher_list(request):
     if denied:
         return denied
     selected_type = request.GET.get('type', '').strip()
-    vouchers = FinancialVoucher.objects.select_related('created_by')
+    vouchers = FinancialVoucher.objects.select_related('created_by', 'expense_category')
     active_branch, all_branches = selected_branch(request)
     if not all_branches:
         vouchers = vouchers.filter(branch=active_branch)
@@ -5292,7 +5293,7 @@ def financial_voucher_detail(request, pk):
     if denied:
         return denied
     voucher = get_object_or_404(
-        FinancialVoucher.objects.select_related('created_by').prefetch_related(
+        FinancialVoucher.objects.select_related('created_by', 'expense_category').prefetch_related(
             'academy_allocations__academy', 'income_allocations'
         ),
         pk=pk,
@@ -6140,7 +6141,7 @@ def _treasury_supply_rows(vouchers):
             rows.append({
                 'voucher': voucher,
                 'date': voucher.voucher_date,
-                'source': allocation.academy.name,
+                'source': f'{voucher.get_academy_payment_kind_display()} - {allocation.academy.name}',
                 'amount': allocation.amount,
             })
         for allocation in income_allocations:
@@ -6176,7 +6177,7 @@ def treasury_register(request):
     year, month, start, end, month_value = _month_bounds(request.GET.get('month'))
     active_branch, all_branches = selected_branch(request)
     vouchers = FinancialVoucher.objects.select_related(
-        'created_by', 'reviewed_by',
+        'created_by', 'reviewed_by', 'expense_category',
     ).prefetch_related(
         'academy_allocations__academy', 'income_allocations',
     ).filter(
@@ -6193,6 +6194,35 @@ def treasury_register(request):
         'active_branch_is_all': all_branches,
         'supply_rows': _treasury_supply_rows(vouchers) if selected_tab == FinancialVoucher.TYPE_SUPPLY else [],
         'disbursement_rows': vouchers if selected_tab == FinancialVoucher.TYPE_DISBURSEMENT else [],
+    })
+
+
+@login_required
+def academy_deposit_voucher_report(request):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    _, _, start, end, month_value = _month_bounds(request.GET.get('month'))
+    active_branch, all_branches = selected_branch(request)
+    rows = FinancialVoucherAcademyAllocation.objects.select_related(
+        'voucher', 'academy', 'academy__branch', 'voucher__created_by',
+    ).filter(
+        voucher__voucher_type=FinancialVoucher.TYPE_SUPPLY,
+        voucher__academy_payment_kind=FinancialVoucher.ACADEMY_PAYMENT_DEPOSIT,
+        voucher__voucher_date__range=(start, end),
+    )
+    if not all_branches:
+        rows = rows.filter(
+            Q(voucher__branch=active_branch)
+            | Q(voucher__branch__isnull=True, academy__branch=active_branch)
+        )
+    rows = rows.order_by('-voucher__voucher_date', '-voucher_id', 'academy__name')
+    return render(request, 'academies/academy_deposit_voucher_report.html', {
+        'rows': rows,
+        'deposit_total': rows.aggregate(total=Sum('amount'))['total'] or 0,
+        'month_value': month_value,
+        'active_branch': active_branch,
+        'active_branch_is_all': all_branches,
     })
 
 
@@ -6225,6 +6255,7 @@ def accounts_home(request):
     legacy_accounts_buttons = bool(saved_accounts_buttons and 'طباعة' in saved_accounts_buttons)
     newly_managed_accounts_buttons = {
         'الخزينة', 'المكافآت', 'الخصومات', 'السلف', 'تصدير PDF لمرتبات الموظفين',
+        'تقرير مبالغ التأمين',
     }
 
     def accounts_button_allowed(button_name):
@@ -6244,6 +6275,11 @@ def accounts_home(request):
             # Profiles saved before these controls became individually configurable
             # used the old Print option. Keep their existing access until next save.
             return True
+        if (
+            button_name == 'تقرير مبالغ التأمين'
+            and 'سجل أوامر الصرف والتوريد' in saved_accounts_buttons
+        ):
+            return True
         return button_name in saved_accounts_buttons
 
     can_view_financial_summary = bool(
@@ -6256,6 +6292,7 @@ def accounts_home(request):
         accounts_button_allowed('المصروفات العامة')
     )
     can_view_treasury = accounts_button_allowed('الخزينة')
+    can_view_deposit_report = accounts_button_allowed('تقرير مبالغ التأمين')
     can_view_payroll_section = accounts_button_allowed('مرتبات الموظفين والبونص')
     can_view_rewards = accounts_button_allowed('المكافآت')
     can_view_deductions = accounts_button_allowed('الخصومات')
@@ -6293,6 +6330,7 @@ def accounts_home(request):
         'can_view_voucher_register': accounts_button_allowed('سجل أوامر الصرف والتوريد'),
         'can_export_accounts': can_view_financial_summary and accounts_button_allowed('تصدير PDF'),
         'can_view_treasury': can_view_treasury,
+        'can_view_deposit_report': can_view_deposit_report,
         'can_view_payroll_section': can_view_payroll_section,
         'can_view_rewards': can_view_rewards,
         'can_view_deductions': can_view_deductions,

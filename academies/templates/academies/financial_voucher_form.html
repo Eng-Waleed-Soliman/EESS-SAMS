@@ -43,6 +43,7 @@
     </div>
     <div class="col-12" id="academyIncomeSection" hidden>
       <div class="academy-income-box">
+        <div class="mb-3"><label class="form-label fw-bold">{{ form.academy_payment_kind.label }}</label>{{ form.academy_payment_kind }}<div class="form-text">مبالغ التأمين تظهر في تقرير مستقل ولا تدخل ضمن الدخل.</div><div class="text-danger small">{{ form.academy_payment_kind.errors }}</div></div>
         <label class="form-label fw-bold">{{ form.academies.label }}</label>
         {{ form.academies }}
         <div class="form-text">يمكن اختيار أكثر من أكاديمية باستخدام Ctrl أثناء الاختيار.</div>
@@ -53,6 +54,7 @@
       </div>
     </div>
     {% endif %}
+    {% if voucher_type == 'disbursement' %}<div class="col-12"><label class="form-label fw-bold">{{ form.expense_category.label }}</label>{{ form.expense_category }}<div class="form-text">يتم الاختيار من بنود المصروفات المسجلة في الإعدادات.</div><div class="text-danger small">{{ form.expense_category.errors }}</div></div>{% endif %}
     <div class="col-md-6"><label class="form-label fw-bold">{{ form.amount.label }}</label>{{ form.amount }}<div id="voucherAmountInWords" class="form-text fw-bold text-primary mt-2" aria-live="polite"></div><div class="text-danger small">{{ form.amount.errors }}</div></div>
     <div class="col-md-6"><label class="form-label fw-bold">{{ form.voucher_date.label }}</label>{{ form.voucher_date }}<div class="text-danger small">{{ form.voucher_date.errors }}</div></div>
     {% if voucher_type == 'disbursement' %}<div class="col-12"><label class="form-label fw-bold">سبب الصرف</label>{{ form.statement }}<div class="text-danger small">{{ form.statement.errors }}</div></div>{% endif %}

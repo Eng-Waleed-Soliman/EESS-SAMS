@@ -867,6 +867,12 @@ class FinancialVoucher(models.Model):
     SOURCE_SPORTS_ACADEMIES = 'sports_academies'
     SOURCE_DAILY_BOOKING = 'daily_booking'
     SOURCE_CAFETERIA = 'cafeteria'
+    ACADEMY_PAYMENT_RENT = 'monthly_rent'
+    ACADEMY_PAYMENT_DEPOSIT = 'deposit'
+    ACADEMY_PAYMENT_KIND_CHOICES = [
+        (ACADEMY_PAYMENT_RENT, 'إيجار شهري'),
+        (ACADEMY_PAYMENT_DEPOSIT, 'مبلغ تأمين'),
+    ]
     INCOME_SOURCE_CHOICES = [
         (SOURCE_SPORTS_ACADEMIES, 'الأكاديميات الرياضية'),
         (SOURCE_DAILY_BOOKING, 'الحجز اليومي'),
@@ -876,6 +882,20 @@ class FinancialVoucher(models.Model):
     voucher_type = models.CharField(max_length=20, choices=TYPE_CHOICES, verbose_name='نوع الأمر')
     sequence_number = models.PositiveIntegerField(editable=False, verbose_name='المسلسل حسب نوع الأمر')
     amount = models.PositiveIntegerField(verbose_name='قيمة المبلغ')
+    expense_category = models.ForeignKey(
+        'ExpenseCategory',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='financial_vouchers',
+        verbose_name='بند الصرف',
+    )
+    academy_payment_kind = models.CharField(
+        max_length=20,
+        choices=ACADEMY_PAYMENT_KIND_CHOICES,
+        default=ACADEMY_PAYMENT_RENT,
+        verbose_name='نوع مبلغ الأكاديميات الرياضية',
+    )
     income_source = models.CharField(
         max_length=30,
         choices=INCOME_SOURCE_CHOICES,

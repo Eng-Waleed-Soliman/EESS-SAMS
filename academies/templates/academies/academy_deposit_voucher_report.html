@@ -1,0 +1,21 @@
+{% extends 'academies/base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h3>تقرير مبالغ تأمين الأكاديميات</h3>
+  <a class="btn btn-secondary" href="{% url 'accounts_home' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">رجوع للحسابات</a>
+</div>
+<div class="card p-3 mb-4 no-print">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-5"><label class="form-label fw-bold">الشهر</label><input type="month" name="month" value="{{ month_value }}" class="form-control" onchange="this.form.submit()"></div>
+    <div class="col-md-5"><label class="form-label fw-bold">الفرع</label><select name="branch_id" class="form-select" onchange="this.form.submit()"><option value="all" {% if active_branch_is_all %}selected{% endif %}>كل الفروع</option>{% for branch in available_branches %}<option value="{{ branch.pk }}" {% if active_branch and active_branch.pk == branch.pk %}selected{% endif %}>{{ branch.display_name }}</option>{% endfor %}</select></div>
+  </form>
+</div>
+<div class="card p-3 mb-4 deposit-total-card"><span>إجمالي مبالغ التأمين الموردة</span><strong>{{ deposit_total }}</strong></div>
+<div class="card p-3 table-responsive">
+  <table class="table table-striped text-center align-middle deposit-report-table">
+    <thead><tr><th>التاريخ</th><th>رقم أمر التوريد</th><th>اسم الأكاديمية</th><th>النشاط</th><th>البيان</th><th>المبلغ المالي</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><td>{{ row.voucher.voucher_date|date:'d/m/Y' }}</td><td>{{ row.voucher.voucher_number }}</td><td>{{ row.academy.name }}</td><td>{{ row.academy.sport_activity|default:'-' }}</td><td>{{ row.voucher.statement|default:'مبلغ تأمين' }}</td><td>{{ row.amount }}</td></tr>{% empty %}<tr><td colspan="6">لا توجد مبالغ تأمين في الشهر المختار.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+<style>.deposit-total-card{text-align:center;min-height:110px;display:flex;align-items:center;justify-content:center;border:1px solid #bfdbfe!important;background:linear-gradient(135deg,#fff,#eff8ff)!important}.deposit-total-card span{font-size:18px;font-weight:800;color:#334155}.deposit-total-card strong{display:block;margin-top:8px;font-size:32px;color:#0f4c81}.deposit-report-table{min-width:900px}</style>
+{% endblock %}

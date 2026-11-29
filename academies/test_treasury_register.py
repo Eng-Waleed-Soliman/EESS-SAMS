@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from .models import (
     Academy,
+    ExpenseCategory,
     FinancialVoucher,
     FinancialVoucherAcademyAllocation,
     FinancialVoucherIncomeAllocation,
@@ -25,6 +26,7 @@ class TreasuryRegisterTests(TestCase):
             operation_place='الملعب', contract_start_date=date(2026, 1, 1),
             contract_end_date=date(2026, 12, 31),
         )
+        self.expense_category = ExpenseCategory.objects.create(name='صيانة الملاعب')
         self.supply = FinancialVoucher.objects.create(
             voucher_type=FinancialVoucher.TYPE_SUPPLY, amount=2500,
             income_source=FinancialVoucher.SOURCE_SPORTS_ACADEMIES,
@@ -41,6 +43,7 @@ class TreasuryRegisterTests(TestCase):
         )
         self.disbursement = FinancialVoucher.objects.create(
             voucher_type=FinancialVoucher.TYPE_DISBURSEMENT, amount=700,
+            expense_category=self.expense_category,
             statement='صيانة الملعب', voucher_date=date(2026, 11, 12),
             signature_title='مدير النشاط الرياضي', created_by=self.user,
         )
@@ -59,6 +62,12 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(response, 'أكاديمية أبطال')
         self.assertContains(response, '2500')
         self.assertNotContains(response, 'صيانة الملعب')
+        self.assertContains(response, 'سجل أوامر التوريد')
+        self.assertContains(response, 'سجل أوامر الصرف')
+        self.assertContains(response, 'treasury-menu-back')
+        self.assertNotContains(response, 'treasury-tabs')
+        for heading in ['التاريخ', 'اسم البند', 'البيان', 'المبلغ المالي']:
+            self.assertContains(response, heading)
 
         review_response = self.client.post(reverse('treasury_review', args=[self.supply.pk]), {
             'tab': 'supply', 'month': '2026-11', 'branch_id': 'all',
@@ -81,5 +90,53 @@ class TreasuryRegisterTests(TestCase):
             'tab': 'disbursement', 'month': '2026-11', 'branch_id': 'all',
         })
         self.assertContains(expenses, 'صيانة الملعب')
+        self.assertContains(expenses, 'صيانة الملاعب')
         self.assertContains(expenses, '700')
         self.assertNotContains(expenses, 'أكاديمية أبطال')
+
+    def test_disbursement_form_requires_and_saves_registered_expense_category(self):
+        create_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_DISBURSEMENT])
+        form_page = self.client.get(create_url)
+        self.assertEqual(form_page.status_code, 200)
+        self.assertContains(form_page, 'بند الصرف')
+        self.assertContains(form_page, self.expense_category.name)
+
+        response = self.client.post(create_url, {
+            'expense_category': self.expense_category.pk,
+            'amount': 900,
+            'statement': 'إصلاح بوابة الملعب',
+            'voucher_date': '2026-11-20',
+            'submit_action': 'save',
+        })
+        self.assertEqual(response.status_code, 302)
+        created = FinancialVoucher.objects.get(statement='إصلاح بوابة الملعب')
+        self.assertEqual(created.expense_category, self.expense_category)
+
+    def test_deposit_vouchers_have_a_separate_report_and_do_not_change_income(self):
+        deposit_voucher = FinancialVoucher.objects.create(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY,
+            academy_payment_kind=FinancialVoucher.ACADEMY_PAYMENT_DEPOSIT,
+            amount=1200,
+            statement='',
+            voucher_date=date(2026, 11, 18),
+            signature_title='مدير النشاط الرياضي',
+            created_by=self.user,
+        )
+        FinancialVoucherAcademyAllocation.objects.create(
+            voucher=deposit_voucher, academy=self.academy, amount=1200,
+        )
+
+        accounts_page = self.client.get(reverse('accounts_home'), {
+            'month': '2026-11', 'branch_id': 'all',
+        })
+        self.assertContains(accounts_page, reverse('academy_deposit_voucher_report'))
+        self.assertEqual(accounts_page.context['summary']['gross_income'], 0)
+
+        report = self.client.get(reverse('academy_deposit_voucher_report'), {
+            'month': '2026-11', 'branch_id': 'all',
+        })
+        self.assertEqual(report.status_code, 200)
+        self.assertEqual(report.context['deposit_total'], 1200)
+        self.assertContains(report, 'تقرير مبالغ تأمين الأكاديميات')
+        self.assertContains(report, self.academy.name)
+        self.assertContains(report, '1200')

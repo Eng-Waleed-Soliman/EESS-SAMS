@@ -39,7 +39,7 @@
           {% for allocation in voucher.income_allocations.all %}
           <tr>
             <td>{{ allocation.get_source_display }}</td>
-            <td>{% if allocation.source == 'daily_booking' %}فترة الحجز اليومي: من {{ allocation.daily_booking_date_from|date:'d/m/Y' }} إلى {{ allocation.daily_booking_date_to|date:'d/m/Y' }}{% elif allocation.source == 'sports_academies' %}تفاصيل الأكاديميات موضحة أدناه{% else %}-{% endif %}</td>
+            <td>{% if allocation.source == 'daily_booking' %}فترة الحجز اليومي: من {{ allocation.daily_booking_date_from|date:'d/m/Y' }} إلى {{ allocation.daily_booking_date_to|date:'d/m/Y' }}{% elif allocation.source == 'sports_academies' %}{{ voucher.get_academy_payment_kind_display }} — تفاصيل الأكاديميات موضحة أدناه{% else %}-{% endif %}</td>
             <td>{{ allocation.amount }} جنيه</td>
           </tr>
           {% empty %}
@@ -59,7 +59,7 @@
     {% endif %}
     <div class="voucher-row amount-row"><div class="voucher-label">إجمالي المبلغ بالأرقام</div><div class="voucher-value amount-number">{{ voucher.amount }} جنيه مصري</div></div>
     <div class="voucher-row"><div class="voucher-label">إجمالي المبلغ بالحروف</div><div class="voucher-value amount-words">{{ voucher.amount_in_words }}</div></div>
-    {% if voucher.voucher_type == 'disbursement' %}<div class="voucher-row statement-row"><div class="voucher-label">سبب الصرف</div><div class="voucher-value">{{ voucher.statement|linebreaksbr }}</div></div>{% endif %}
+    {% if voucher.voucher_type == 'disbursement' %}<div class="voucher-row"><div class="voucher-label">بند الصرف</div><div class="voucher-value">{{ voucher.expense_category.name|default:'غير محدد' }}</div></div><div class="voucher-row statement-row"><div class="voucher-label">البيان</div><div class="voucher-value">{{ voucher.statement|linebreaksbr }}</div></div>{% endif %}
   </section>
 
   <footer class="voucher-footer">
