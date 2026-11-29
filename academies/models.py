@@ -1518,6 +1518,14 @@ class AllocatedAmountTransaction(models.Model):
         blank=True,
         verbose_name='مصدر الدخل',
     )
+    academy = models.ForeignKey(
+        Academy,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='allocated_amount_transactions',
+        verbose_name='الأكاديمية الرياضية',
+    )
     category = models.ForeignKey(AllocatedAmountCategory, on_delete=models.PROTECT, related_name='transactions', verbose_name='فئة المبلغ المخصص')
     amount = models.PositiveIntegerField(verbose_name='المبلغ المالي')
     transaction_date = models.DateField(verbose_name='التاريخ')

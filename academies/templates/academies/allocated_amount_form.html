@@ -1,8 +1,8 @@
 {% extends 'academies/base.html' %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
   <h3 class="fw-bold">{{ title }}</h3>
-  <a class="btn btn-secondary" href="{% url 'allocated_amount_register' %}?tab={{ transaction_type }}">رجوع للسجل</a>
+  <div class="d-flex gap-2 no-print"><button class="btn btn-danger" type="button" onclick="printAllocatedVoucher()">تصدير PDF</button><a class="btn btn-secondary" href="{% url 'allocated_amount_register' %}?tab={{ transaction_type }}">رجوع للسجل</a></div>
 </div>
 
 <form method="post" class="card p-4 allocated-voucher-card mx-auto">
@@ -29,6 +29,14 @@
       <div class="form-text">مصدر الدخل هنا للتصنيف فقط، ولا تُضاف هذه الحركة إلى حسابات الدخل.</div>
       <div class="text-danger small">{{ form.income_source.errors }}</div>
     </div>
+    <div class="col-12" id="allocatedAcademySection" hidden>
+      <div class="allocated-academy-box">
+        <label class="form-label fw-bold">{{ form.academy.label }}</label>
+        {{ form.academy }}
+        <div class="form-text">يظهر اسم الأكاديمية في أمر التوريد للتصنيف فقط، دون التأثير على دخل الأكاديمية أو إجمالي الدخل.</div>
+        <div class="text-danger small">{{ form.academy.errors }}</div>
+      </div>
+    </div>
     {% endif %}
 
     <div class="col-md-6"><label class="form-label fw-bold">{{ form.category.label }}</label>{{ form.category }}<div class="text-danger small">{{ form.category.errors }}</div></div>
@@ -43,7 +51,7 @@
     </div>
   </div>
 
-  <div class="d-flex gap-2 mt-4 flex-wrap"><button class="btn btn-primary" type="submit">حفظ</button><a class="btn btn-secondary" href="{% url 'allocated_amount_register' %}?tab={{ transaction_type }}">رجوع للسجل</a></div>
+  <div class="d-flex gap-2 mt-4 flex-wrap no-print"><button class="btn btn-primary" type="submit">حفظ</button><button class="btn btn-danger" type="button" onclick="printAllocatedVoucher()">تصدير PDF</button><a class="btn btn-secondary" href="{% url 'allocated_amount_register' %}?tab={{ transaction_type }}">رجوع للسجل</a></div>
 </form>
 
 <style>
@@ -53,19 +61,25 @@
 .allocated-voucher-brand{position:absolute;left:0;top:0;width:205px;text-align:center;direction:ltr;font-size:12px;line-height:1.45;font-weight:700}
 .allocated-voucher-brand img{display:block;max-width:72px;max-height:65px;object-fit:contain;margin:0 auto 5px}.allocated-voucher-brand .brand-ar{direction:rtl}
 .allocated-source-options #id_income_source{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.allocated-source-options label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px;border:1px solid #7dd3fc;border-radius:12px;background:#f0f9ff;font-weight:800;cursor:pointer}.allocated-source-options input{width:18px;height:18px}
+.allocated-academy-box{padding:16px;border:1px solid #bae6fd;border-radius:14px;background:#f0f9ff}
 .allocated-signatories{display:grid;grid-template-columns:1fr 1fr;gap:18px;direction:rtl;margin-top:8px;padding:16px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc}.allocated-signatories>div{text-align:center}.allocated-signatories strong,.allocated-signatories span{display:block}.allocated-signatories span{margin-top:7px;font-weight:800;color:#334155}
 @media(max-width:767px){.allocated-voucher-header{padding-top:105px}.allocated-voucher-header h2{padding:0}.allocated-voucher-brand{left:50%;transform:translateX(-50%)}}
 @media(max-width:575px){.allocated-signatories,.allocated-source-options #id_income_source{grid-template-columns:1fr}}
+@media print{@page{size:A5 portrait;margin:8mm}.sidebar,.no-print{display:none!important}main{width:100%!important;margin:0!important;padding:0!important}.allocated-voucher-card{border:0!important;box-shadow:none!important;max-width:none!important}.allocated-voucher-header{min-height:95px}.allocated-voucher-card textarea{min-height:75px}.alert{padding:8px!important}}
 </style>
 <script>
 (function(){
   const input=document.getElementById('id_amount'),output=document.getElementById('allocatedAmountInWords');
+  const sourceFields=Array.from(document.querySelectorAll('input[name="income_source"]')),academySection=document.getElementById('allocatedAcademySection'),academySelect=document.getElementById('id_academy');
   const ones=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'],teens=['عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'],tens=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'],hundreds=['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
   const join=(parts)=>parts.filter(Boolean).join(' و');
   function triplet(value){const parts=[],hundred=Math.floor(value/100),remainder=value%100;if(hundred)parts.push(hundreds[hundred]);if(remainder>=10&&remainder<20)parts.push(teens[remainder-10]);else{const unit=remainder%10,ten=Math.floor(remainder/10);if(unit)parts.push(ones[unit]);if(ten)parts.push(tens[ten]);}return join(parts)}
   function scale(value,singular,dual,plural){if(!value)return '';if(value===1)return singular;if(value===2)return dual;return triplet(value)+' '+(value>=3&&value<=10?plural:singular)}
   function words(value){value=Number.parseInt(value,10);if(!Number.isFinite(value)||value<0)return '';if(value===0)return 'صفر جنيه مصري فقط لا غير';const parts=[],millions=Math.floor(value/1000000),thousands=Math.floor((value%1000000)/1000),rest=value%1000;if(millions)parts.push(scale(millions,'مليون','مليونان','ملايين'));if(thousands)parts.push(scale(thousands,'ألف','ألفان','آلاف'));if(rest)parts.push(triplet(rest));return join(parts)+' جنيه مصري فقط لا غير'}
-  function refresh(){if(output&&input)output.textContent=words(input.value)}input?.addEventListener('input',refresh);refresh();
+  function refresh(){if(output&&input)output.textContent=words(input.value)}
+  function syncAcademy(){const selected=sourceFields.find((field)=>field.checked)?.value;if(academySection)academySection.hidden=selected!=='sports_academies';if(selected!=='sports_academies'&&academySelect)academySelect.value=''}
+  input?.addEventListener('input',refresh);sourceFields.forEach((field)=>field.addEventListener('change',syncAcademy));refresh();syncAcademy();
 })();
+function printAllocatedVoucher(){const oldTitle=document.title;document.title='{{ title|escapejs }}';window.print();setTimeout(function(){document.title=oldTitle},500)}
 </script>
 {% endblock %}

@@ -1338,12 +1338,6 @@ class AcademyDepositPlanForm(forms.ModelForm):
 
 
 class FinancialVoucherForm(forms.ModelForm):
-    academy_payment_kind = forms.ChoiceField(
-        label='نوع مبلغ الأكاديميات الرياضية',
-        choices=[('', 'اختر نوع المبلغ')] + FinancialVoucher.ACADEMY_PAYMENT_KIND_CHOICES,
-        required=False,
-        widget=forms.Select(attrs={'class': 'form-select'}),
-    )
     income_sources = forms.MultipleChoiceField(
         label='مصادر الدخل',
         choices=FinancialVoucher.INCOME_SOURCE_CHOICES,
@@ -1380,7 +1374,7 @@ class FinancialVoucherForm(forms.ModelForm):
         model = FinancialVoucher
         fields = [
             'daily_booking_date_from', 'daily_booking_date_to',
-            'expense_category', 'academy_payment_kind', 'amount', 'statement', 'voucher_date',
+            'expense_category', 'amount', 'statement', 'voucher_date',
             'signature_title', 'signature_name',
         ]
         widgets = {
@@ -1405,8 +1399,6 @@ class FinancialVoucherForm(forms.ModelForm):
             self.fields['amount'].widget.attrs['readonly'] = 'readonly'
             self.fields.pop('statement', None)
             self.fields.pop('expense_category', None)
-            if not self.is_bound and not (self.instance and self.instance.pk):
-                self.initial['academy_payment_kind'] = ''
         else:
             self.fields['expense_category'].required = True
             self.fields['expense_category'].empty_label = 'اختر بند الصرف'
@@ -1417,7 +1409,6 @@ class FinancialVoucherForm(forms.ModelForm):
             self.fields.pop('daily_booking_date_to', None)
             self.fields.pop('academies', None)
             self.fields.pop('academy_allocations', None)
-            self.fields.pop('academy_payment_kind', None)
         if self.instance and self.instance.pk and self.voucher_type == FinancialVoucher.TYPE_SUPPLY:
             income_rows = list(self.instance.income_allocations.all())
             if income_rows:
@@ -1517,10 +1508,7 @@ class FinancialVoucherForm(forms.ModelForm):
             self.add_error('cafeteria_amount', 'أدخل مبلغ دخل الكافيتريا.')
         if FinancialVoucher.SOURCE_SPORTS_ACADEMIES not in sources:
             self.cleaned_academy_allocations = []
-            cleaned['academy_payment_kind'] = FinancialVoucher.ACADEMY_PAYMENT_RENT
         else:
-            if not cleaned.get('academy_payment_kind'):
-                self.add_error('academy_payment_kind', 'اختر إيجارًا شهريًا أو مبلغ تأمين.')
             selected_academies = cleaned.get('academies')
             selected_ids = {academy.pk for academy in selected_academies} if selected_academies else set()
             try:
@@ -2068,20 +2056,40 @@ class AllocatedAmountTransactionForm(forms.ModelForm):
 
     class Meta:
         model = AllocatedAmountTransaction
-        fields = ['income_source', 'category', 'amount', 'transaction_date', 'statement']
+        fields = ['income_source', 'academy', 'category', 'amount', 'transaction_date', 'statement']
         widgets = {
+            'academy': forms.Select(attrs={'class': 'form-select'}),
             'category': forms.Select(attrs={'class': 'form-select'}),
             'amount': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '1'}),
             'transaction_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'statement': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
         }
 
-    def __init__(self, *args, transaction_type=None, **kwargs):
+    def __init__(self, *args, transaction_type=None, branch=None, all_branches=False, **kwargs):
         super().__init__(*args, **kwargs)
         if transaction_type == AllocatedAmountTransaction.TYPE_SUPPLY:
             self.fields['income_source'].required = True
+            academies = Academy.objects.all().order_by('name')
+            if branch is not None and not all_branches:
+                academies = academies.filter(Q(branch=branch) | Q(branch__isnull=True))
+            self.fields['academy'].queryset = academies
+            self.fields['academy'].required = False
+            self.fields['academy'].empty_label = 'اختر الأكاديمية الرياضية'
         else:
             self.fields.pop('income_source', None)
+            self.fields.pop('academy', None)
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'income_source' not in self.fields:
+            return cleaned
+        if cleaned.get('income_source') == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
+            if not cleaned.get('academy'):
+                self.add_error('academy', 'اختر الأكاديمية الرياضية.')
+        else:
+            cleaned['academy'] = None
+            self.instance.academy = None
+        return cleaned
 
     def clean_amount(self):
         amount = self.cleaned_data.get('amount') or 0

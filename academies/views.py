@@ -6402,17 +6402,23 @@ def allocated_amount_register(request):
     if selected_tab not in {AllocatedAmountTransaction.TYPE_SUPPLY, AllocatedAmountTransaction.TYPE_DISBURSEMENT}:
         selected_tab = AllocatedAmountTransaction.TYPE_SUPPLY
     active_branch, all_branches = selected_branch(request)
-    rows = AllocatedAmountTransaction.objects.select_related('category', 'created_by').filter(
-        transaction_type=selected_tab,
+    period_rows = AllocatedAmountTransaction.objects.filter(
         transaction_date__year=selected_year,
         transaction_date__month=selected_month,
     )
     if not all_branches:
-        rows = rows.filter(branch=active_branch)
+        period_rows = period_rows.filter(branch=active_branch)
+    totals = period_rows.values('transaction_type').annotate(total=Sum('amount'))
+    totals_by_type = {row['transaction_type']: row['total'] or 0 for row in totals}
+    rows = period_rows.select_related('category', 'academy', 'created_by').filter(
+        transaction_type=selected_tab,
+    )
     rows = rows.order_by('-transaction_date', '-id')
     return render(request, 'academies/allocated_amount_register.html', {
         'rows': rows,
         'register_total': rows.aggregate(total=Sum('amount'))['total'] or 0,
+        'supply_total': totals_by_type.get(AllocatedAmountTransaction.TYPE_SUPPLY, 0),
+        'disbursement_total': totals_by_type.get(AllocatedAmountTransaction.TYPE_DISBURSEMENT, 0),
         'selected_tab': selected_tab,
         'selected_year': selected_year,
         'selected_month': selected_month,
@@ -6437,6 +6443,8 @@ def allocated_amount_transaction_create(request, transaction_type):
         request.POST or None,
         initial={'transaction_date': date.today()},
         transaction_type=transaction_type,
+        branch=active_branch,
+        all_branches=all_branches,
     )
     if request.method == 'POST' and form.is_valid():
         transaction = form.save(commit=False)

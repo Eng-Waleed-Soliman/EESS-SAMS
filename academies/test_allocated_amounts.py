@@ -1,10 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import AllocatedAmountCategory, AllocatedAmountTransaction
+from .models import Academy, AllocatedAmountCategory, AllocatedAmountTransaction
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -16,6 +16,12 @@ class AllocatedAmountsTests(TestCase):
         self.client.force_login(self.user)
         self.category = AllocatedAmountCategory.objects.create(
             name='تطوير الملاعب', notes='مبلغ مخصص للتطوير',
+        )
+        self.academy = Academy.objects.create(
+            name='أكاديمية الاختبار', sport_activity='كرة قدم', company_name='شركة الاختبار',
+            manager_name='مدير الاختبار', manager_phone='01000000000',
+            operation_place='الملعب الرئيسي', contract_start_date=date.today(),
+            contract_end_date=date.today() + timedelta(days=365),
         )
 
     def test_settings_category_card_and_list(self):
@@ -33,9 +39,12 @@ class AllocatedAmountsTests(TestCase):
         self.assertContains(supply_form, 'الأكاديميات الرياضية')
         self.assertContains(supply_form, 'الحجز اليومي')
         self.assertContains(supply_form, 'دخل الكافيتريا')
+        self.assertContains(supply_form, self.academy.name)
+        self.assertContains(supply_form, 'تصدير PDF')
         self.assertContains(supply_form, 'Egyptian English Sports Services')
         response = self.client.post(supply_url, {
             'income_source': 'sports_academies',
+            'academy': self.academy.pk,
             'category': self.category.pk,
             'amount': 5000,
             'transaction_date': '2026-11-20',
@@ -44,7 +53,8 @@ class AllocatedAmountsTests(TestCase):
         self.assertEqual(response.status_code, 302)
         disbursement_url = reverse('allocated_amount_transaction_create', args=['disbursement'])
         disbursement_form = self.client.get(disbursement_url)
-        self.assertNotContains(disbursement_form, 'name="income_source"')
+        self.assertNotIn('income_source', disbursement_form.context['form'].fields)
+        self.assertContains(disbursement_form, 'تصدير PDF')
         response = self.client.post(disbursement_url, {
             'category': self.category.pk,
             'amount': 1200,
@@ -55,15 +65,18 @@ class AllocatedAmountsTests(TestCase):
         self.assertEqual(AllocatedAmountTransaction.objects.count(), 2)
         supply_transaction = AllocatedAmountTransaction.objects.get(transaction_type='supply')
         self.assertEqual(supply_transaction.income_source, 'sports_academies')
+        self.assertEqual(supply_transaction.academy, self.academy)
 
         supply_register = self.client.get(reverse('allocated_amount_register'), {
             'tab': 'supply', 'year': 2026, 'month': 11, 'branch_id': 'all',
         })
         self.assertContains(supply_register, 'سجل توريد المبالغ المخصصة')
         self.assertContains(supply_register, 'دفعة تطوير أولى')
-        self.assertContains(supply_register, 'الأكاديميات الرياضية')
+        self.assertContains(supply_register, self.academy.name)
         self.assertNotContains(supply_register, 'شراء خامات تطوير')
         self.assertEqual(supply_register.context['register_total'], 5000)
+        self.assertEqual(supply_register.context['supply_total'], 5000)
+        self.assertEqual(supply_register.context['disbursement_total'], 1200)
 
         disbursement_register = self.client.get(reverse('allocated_amount_register'), {
             'tab': 'disbursement', 'year': 2026, 'month': 11, 'branch_id': 'all',
@@ -72,6 +85,8 @@ class AllocatedAmountsTests(TestCase):
         self.assertContains(disbursement_register, 'شراء خامات تطوير')
         self.assertNotContains(disbursement_register, 'دفعة تطوير أولى')
         self.assertEqual(disbursement_register.context['register_total'], 1200)
+        self.assertEqual(disbursement_register.context['supply_total'], 5000)
+        self.assertEqual(disbursement_register.context['disbursement_total'], 1200)
 
         accounts_page = self.client.get(reverse('accounts_home'), {
             'month': '2026-11', 'branch_id': 'all',

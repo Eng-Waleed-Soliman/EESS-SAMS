@@ -1262,8 +1262,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(create_screen, 'الحجز اليومي')
         self.assertContains(create_screen, 'دخل الكافيتريا')
         self.assertContains(create_screen, 'id="academyIncomeSection"')
-        self.assertContains(create_screen, 'إيجار شهري')
-        self.assertContains(create_screen, 'مبلغ تأمين')
+        self.assertNotContains(create_screen, 'نوع مبلغ الأكاديميات الرياضية')
         self.assertContains(create_screen, academy_one.name)
         self.assertContains(create_screen, academy_two.name)
 
@@ -1278,7 +1277,6 @@ class ApplicationFlowsTests(TestCase):
                 FinancialVoucher.SOURCE_CAFETERIA,
             ],
             'academies': [academy_one.pk, academy_two.pk],
-            'academy_payment_kind': FinancialVoucher.ACADEMY_PAYMENT_RENT,
             'academy_allocations': json.dumps(allocations),
             'daily_booking_amount': 300,
             'daily_booking_date_from': date.today().isoformat(),
