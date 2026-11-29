@@ -194,7 +194,8 @@ class TreasuryRegisterTests(TestCase):
         accounts_page = self.client.get(reverse('accounts_home'), {
             'month': '2026-11', 'branch_id': 'all',
         })
-        self.assertContains(accounts_page, reverse('academy_deposit_voucher_report'))
+        self.assertContains(accounts_page, reverse('allocated_amount_register'))
+        self.assertNotContains(accounts_page, reverse('academy_deposit_voucher_report'))
         self.assertEqual(accounts_page.context['summary']['gross_income'], 0)
 
         report = self.client.get(reverse('academy_deposit_voucher_report'), {

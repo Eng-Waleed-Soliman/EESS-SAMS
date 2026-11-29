@@ -23,8 +23,8 @@ from django.http import HttpResponse, Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from datetime import date, timedelta
-from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
-from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, FoundingExpenseForm, ExpenseCategoryForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
+from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
+from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, FoundingExpenseForm, ExpenseCategoryForm, AllocatedAmountCategoryForm, AllocatedAmountTransactionForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
 from .constants import OPERATION_SCREEN_PLACES, TIME_INDEX, SLOT_LABELS, WEEKDAY_AR, PERIOD_CHOICES, PERIOD_SLOT_RANGES, TIME_CHOICES
 from .models import AcademyPlayerMonthlySubscription
 from .models import FacilityGalleryImage
@@ -535,7 +535,7 @@ SIDEBAR_PERMISSION_MODULES = [
             'أمر صرف مبلغ مالي',
             'أمر توريد مبلغ مالي',
             'سجل أوامر الصرف والتوريد',
-            'تقرير مبالغ التأمين',
+            'المبالغ المخصصة',
             'المصروفات',
             'تصدير PDF',
             'مرتبات الموظفين والبونص',
@@ -547,7 +547,7 @@ SIDEBAR_PERMISSION_MODULES = [
     },
     {'key': 'cafeteria', 'field': 'can_cafeteria', 'label': 'الكافيتريا', 'buttons': ['إضافة صنف', 'فئات الأصناف', 'مخزون الكافيتريا', 'إضافة للأوردر', 'Checkout', 'تعديل حركة بيع', 'حذف حركة بيع']},
     {'key': 'reports', 'field': 'can_reports', 'label': 'التقارير', 'buttons': ['عرض التقرير', 'تصدير PDF']},
-    {'key': 'settings', 'field': 'can_settings', 'label': 'الإعدادات', 'buttons': ['المستخدمين والصلاحيات', 'الوظائف والمرتبات', 'شرائح البونص', 'فئات المصاريف', 'هوية البرنامج', 'الأفرع', 'الملاعب والصالات', 'صور الرياضات والأنشطة']},
+    {'key': 'settings', 'field': 'can_settings', 'label': 'الإعدادات', 'buttons': ['المستخدمين والصلاحيات', 'الوظائف والمرتبات', 'شرائح البونص', 'فئات المصاريف', 'فئات المبالغ المخصصة', 'هوية البرنامج', 'الأفرع', 'الملاعب والصالات', 'صور الرياضات والأنشطة']},
 ]
 
 REPORT_TYPE_OPTIONS = [
@@ -6067,6 +6067,7 @@ def settings_home(request):
         'sports_media_count': SportActivityMedia.objects.count(),
         'activities_count': Activity.objects.count(),
         'expense_categories_count': ExpenseCategory.objects.count(),
+        'allocated_amount_categories_count': AllocatedAmountCategory.objects.count(),
     })
 
 
@@ -6120,6 +6121,48 @@ def expense_category_delete(request, pk):
         'title': 'حذف فئة مصروف',
         'back_url': 'expense_category_list',
     })
+
+
+@login_required
+def allocated_amount_category_list(request):
+    if not _can_manage_users(request.user):
+        messages.error(request, 'ليس لديك صلاحية الإعدادات.')
+        return redirect('dashboard')
+    return render(request, 'academies/allocated_amount_category_list.html', {
+        'categories': AllocatedAmountCategory.objects.all(),
+    })
+
+
+@login_required
+def allocated_amount_category_create(request):
+    if not _can_manage_users(request.user):
+        messages.error(request, 'ليس لديك صلاحية الإعدادات.')
+        return redirect('dashboard')
+    return _generic_form(request, AllocatedAmountCategoryForm, 'إضافة فئة مبلغ مخصص', 'allocated_amount_category_list')
+
+
+@login_required
+def allocated_amount_category_update(request, pk):
+    if not _can_manage_users(request.user):
+        messages.error(request, 'ليس لديك صلاحية الإعدادات.')
+        return redirect('dashboard')
+    return _generic_form(request, AllocatedAmountCategoryForm, 'تعديل فئة مبلغ مخصص', 'allocated_amount_category_list', get_object_or_404(AllocatedAmountCategory, pk=pk))
+
+
+@login_required
+def allocated_amount_category_delete(request, pk):
+    if not _can_manage_users(request.user):
+        messages.error(request, 'ليس لديك صلاحية الإعدادات.')
+        return redirect('dashboard')
+    category = get_object_or_404(AllocatedAmountCategory, pk=pk)
+    if request.method == 'POST':
+        if category.transactions.exists():
+            messages.error(request, 'لا يمكن حذف الفئة لأنها مستخدمة في حركات مسجلة.')
+        else:
+            category.delete()
+            messages.success(request, 'تم حذف فئة المبلغ المخصص بنجاح.')
+        return redirect('allocated_amount_category_list')
+    return render(request, 'academies/simple_confirm_delete.html', {'object': category, 'title': 'حذف فئة مبلغ مخصص', 'back_url': 'allocated_amount_category_list'})
 
 
 @login_required
@@ -6343,6 +6386,81 @@ def academy_deposit_voucher_report(request):
 
 
 @login_required
+def allocated_amount_register(request):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    today = date.today()
+    try:
+        selected_year = int(request.GET.get('year', today.year))
+        selected_month = int(request.GET.get('month', today.month))
+        if selected_month not in range(1, 13):
+            raise ValueError
+    except (TypeError, ValueError):
+        selected_year, selected_month = today.year, today.month
+    selected_tab = request.GET.get('tab', AllocatedAmountTransaction.TYPE_SUPPLY)
+    if selected_tab not in {AllocatedAmountTransaction.TYPE_SUPPLY, AllocatedAmountTransaction.TYPE_DISBURSEMENT}:
+        selected_tab = AllocatedAmountTransaction.TYPE_SUPPLY
+    active_branch, all_branches = selected_branch(request)
+    rows = AllocatedAmountTransaction.objects.select_related('category', 'created_by').filter(
+        transaction_type=selected_tab,
+        transaction_date__year=selected_year,
+        transaction_date__month=selected_month,
+    )
+    if not all_branches:
+        rows = rows.filter(branch=active_branch)
+    rows = rows.order_by('-transaction_date', '-id')
+    return render(request, 'academies/allocated_amount_register.html', {
+        'rows': rows,
+        'register_total': rows.aggregate(total=Sum('amount'))['total'] or 0,
+        'selected_tab': selected_tab,
+        'selected_year': selected_year,
+        'selected_month': selected_month,
+        'year_choices': range(today.year - 5, today.year + 2),
+        'month_choices': [(number, ARABIC_MONTH_NAMES[number]) for number in range(1, 13)],
+        'active_branch': active_branch,
+        'active_branch_is_all': all_branches,
+        'print_date': today,
+    })
+
+
+@login_required
+def allocated_amount_transaction_create(request, transaction_type):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    labels = dict(AllocatedAmountTransaction.TYPE_CHOICES)
+    if transaction_type not in labels:
+        raise Http404
+    active_branch, all_branches = selected_branch(request)
+    form = AllocatedAmountTransactionForm(
+        request.POST or None,
+        initial={'transaction_date': date.today()},
+    )
+    if request.method == 'POST' and form.is_valid():
+        transaction = form.save(commit=False)
+        transaction.transaction_type = transaction_type
+        transaction.created_by = request.user
+        if not all_branches:
+            transaction.branch = active_branch
+        transaction.save()
+        messages.success(request, f'تم حفظ أمر {labels[transaction_type]} بنجاح.')
+        query = urlencode({
+            'tab': transaction_type,
+            'year': transaction.transaction_date.year,
+            'month': transaction.transaction_date.month,
+            'branch_id': 'all' if all_branches else active_branch.pk,
+        })
+        return redirect(f'{reverse("allocated_amount_register")}?{query}')
+    return render(request, 'academies/allocated_amount_form.html', {
+        'form': form,
+        'transaction_type': transaction_type,
+        'title': f'أمر {labels[transaction_type]}',
+        'voucher_signatories': _financial_voucher_signatories(None if all_branches else active_branch),
+    })
+
+
+@login_required
 def treasury_review(request, pk):
     denied = _voucher_access_or_redirect(request)
     if denied:
@@ -6371,7 +6489,7 @@ def accounts_home(request):
     legacy_accounts_buttons = bool(saved_accounts_buttons and 'طباعة' in saved_accounts_buttons)
     newly_managed_accounts_buttons = {
         'الخزينة', 'المكافآت', 'الخصومات', 'السلف', 'تصدير PDF لمرتبات الموظفين',
-        'تقرير مبالغ التأمين',
+        'المبالغ المخصصة',
     }
 
     def accounts_button_allowed(button_name):
@@ -6392,9 +6510,11 @@ def accounts_home(request):
             # used the old Print option. Keep their existing access until next save.
             return True
         if (
-            button_name == 'تقرير مبالغ التأمين'
+            button_name == 'المبالغ المخصصة'
             and 'سجل أوامر الصرف والتوريد' in saved_accounts_buttons
         ):
+            return True
+        if button_name == 'المبالغ المخصصة' and 'تقرير مبالغ التأمين' in saved_accounts_buttons:
             return True
         return button_name in saved_accounts_buttons
 
@@ -6408,7 +6528,7 @@ def accounts_home(request):
         accounts_button_allowed('المصروفات العامة')
     )
     can_view_treasury = accounts_button_allowed('الخزينة')
-    can_view_deposit_report = accounts_button_allowed('تقرير مبالغ التأمين')
+    can_view_allocated_amounts = accounts_button_allowed('المبالغ المخصصة')
     can_view_payroll_section = accounts_button_allowed('مرتبات الموظفين والبونص')
     can_view_rewards = accounts_button_allowed('المكافآت')
     can_view_deductions = accounts_button_allowed('الخصومات')
@@ -6446,7 +6566,7 @@ def accounts_home(request):
         'can_view_voucher_register': accounts_button_allowed('سجل أوامر الصرف والتوريد'),
         'can_export_accounts': can_view_financial_summary and accounts_button_allowed('تصدير PDF'),
         'can_view_treasury': can_view_treasury,
-        'can_view_deposit_report': can_view_deposit_report,
+        'can_view_allocated_amounts': can_view_allocated_amounts,
         'can_view_payroll_section': can_view_payroll_section,
         'can_view_rewards': can_view_rewards,
         'can_view_deductions': can_view_deductions,

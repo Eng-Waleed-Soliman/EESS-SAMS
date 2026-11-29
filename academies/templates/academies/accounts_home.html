@@ -16,8 +16,8 @@
     {% if can_view_voucher_register %}
     <a class="btn" href="{% url 'financial_voucher_list' %}">سجل أوامر الصرف والتوريد</a>
     {% endif %}
-    {% if can_view_deposit_report %}
-    <a class="btn" href="{% url 'academy_deposit_voucher_report' %}?month={{ month_value }}&amp;branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">تقرير مبالغ التأمين</a>
+    {% if can_view_allocated_amounts %}
+    <a class="btn" href="{% url 'allocated_amount_register' %}?branch_id={% if active_branch_is_all %}all{% else %}{{ active_branch.pk }}{% endif %}">المبالغ المخصصة</a>
     {% endif %}
     {% if can_view_expenses %}<a class="btn" href="{% url 'general_expenses_home' %}">المصروفات</a>{% endif %}
     {% if can_export_accounts %}

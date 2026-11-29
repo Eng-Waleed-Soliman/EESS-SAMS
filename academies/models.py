@@ -1488,6 +1488,51 @@ class ExpenseCategory(models.Model):
         return self.name
 
 
+class AllocatedAmountCategory(models.Model):
+    name = models.CharField(max_length=200, unique=True, verbose_name='اسم فئة المبلغ المخصص')
+    notes = models.TextField(blank=True, verbose_name='ملاحظات')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'فئة مبلغ مخصص'
+        verbose_name_plural = 'فئات المبالغ المخصصة'
+
+    def __str__(self):
+        return self.name
+
+
+class AllocatedAmountTransaction(models.Model):
+    TYPE_SUPPLY = 'supply'
+    TYPE_DISBURSEMENT = 'disbursement'
+    TYPE_CHOICES = [
+        (TYPE_SUPPLY, 'توريد مبلغ مخصص'),
+        (TYPE_DISBURSEMENT, 'صرف مبلغ مخصص'),
+    ]
+
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='allocated_amount_transactions', verbose_name='الفرع')
+    transaction_type = models.CharField(max_length=20, choices=TYPE_CHOICES, verbose_name='نوع الحركة')
+    category = models.ForeignKey(AllocatedAmountCategory, on_delete=models.PROTECT, related_name='transactions', verbose_name='فئة المبلغ المخصص')
+    amount = models.PositiveIntegerField(verbose_name='المبلغ المالي')
+    transaction_date = models.DateField(verbose_name='التاريخ')
+    statement = models.TextField(blank=True, verbose_name='البيان')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='allocated_amount_transactions_created', verbose_name='أنشئ بواسطة')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-transaction_date', '-id']
+        verbose_name = 'حركة مبلغ مخصص'
+        verbose_name_plural = 'حركات المبالغ المخصصة'
+
+    @property
+    def amount_in_words(self):
+        from .number_words import egyptian_pounds_in_words
+        return egyptian_pounds_in_words(self.amount)
+
+    def __str__(self):
+        return f'{self.get_transaction_type_display()} - {self.category} - {self.amount}'
+
+
 class MonthlyExpense(models.Model):
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='monthly_expenses', verbose_name='الفرع')
     category = models.ForeignKey(ExpenseCategory, null=True, blank=True, on_delete=models.PROTECT, related_name='expenses', verbose_name='فئة المصروف')
