@@ -5509,10 +5509,12 @@ def reports_home_v2(request):
         elif special_source == 'daily_booking':
             daily_rows = list(
                 booking_checkout_qs.filter(income_date__range=(start, end))
-                .select_related('booking').order_by('-income_date', '-id')
+                .values('income_date')
+                .annotate(daily_income=Sum('total_amount'))
+                .order_by('-income_date')
             )
             context['special_daily_rows'] = daily_rows
-            context['special_daily_total'] = sum(int(row.total_amount or 0) for row in daily_rows)
+            context['special_daily_total'] = sum(int(row['daily_income'] or 0) for row in daily_rows)
 
         elif special_source == 'cafeteria':
             cafeteria_sales = list(

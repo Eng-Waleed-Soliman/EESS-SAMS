@@ -2214,8 +2214,14 @@ class ApplicationFlowsTests(TestCase):
             'special_source': 'daily_booking',
         })
         self.assertEqual(special_daily.context['special_daily_total'], 300)
+        self.assertEqual(len(special_daily.context['special_daily_rows']), 1)
+        self.assertEqual(special_daily.context['special_daily_rows'][0]['daily_income'], 300)
         self.assertContains(special_daily, 'إجمالي دخل الحجز اليومي')
-        self.assertContains(special_daily, 'عميل تقرير الدخل')
+        self.assertContains(special_daily, 'دخل اليوم')
+        self.assertNotContains(special_daily, 'اسم العميل')
+        self.assertNotContains(special_daily, 'مكان الحجز')
+        self.assertNotContains(special_daily, 'تاريخ الحجز')
+        self.assertNotContains(special_daily, '<th>الفترة</th>')
         self.assertContains(special_daily, 'id="specialAcademyField" class="report-special-academy-field" style="display:none"')
 
         special_cafeteria = self.client.get(reverse('reports_home'), {
