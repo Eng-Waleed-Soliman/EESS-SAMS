@@ -20,8 +20,8 @@
     {% if report_type != 'academies' and report_type != 'statistical_analysis' %}<div class="report-range-field">
       <label class="form-label">نوع الفترة</label>
       <select id="rangeMode" name="range_mode" class="form-select" onchange="toggleReportRange();this.form.submit()">
-        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>{% if report_type == 'expenses' %}شهر محدد{% else %}تقرير شهري{% endif %}</option>
-        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>{% if report_type == 'expenses' %}عن فترة{% else %}عن فترة محددة{% endif %}</option>
+        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>{% if report_type == 'expenses' %}شهر محدد{% elif report_type == 'special_report' %}الشهر والسنة{% else %}تقرير شهري{% endif %}</option>
+        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>{% if report_type == 'expenses' %}عن فترة{% elif report_type == 'special_report' %}عن مدة{% else %}عن فترة محددة{% endif %}</option>
       </select>
     </div>
     <div id="monthRangeField" class="report-date-field" {% if range_mode == 'custom' %}style="display:none"{% endif %}>
@@ -36,6 +36,19 @@
       <select name="expense_category" class="form-select" onchange="this.form.submit()">
         <option value="">كل فئات المصروفات</option>
         {% for category in expense_category_choices %}<option value="{{ category.pk }}" {% if selected_expense_category == category.pk|stringformat:'s' %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
+      </select>
+    </div>{% endif %}
+    {% if report_type == 'special_report' %}<div class="report-special-source-field">
+      <label class="form-label">مصدر التقرير</label>
+      <select name="special_source" class="form-select" onchange="this.form.submit()">
+        {% for value,label in special_source_options %}<option value="{{ value }}" {% if special_source == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>{% endif %}
+    {% if report_type == 'special_report' and special_source == 'academies' %}<div class="report-special-academy-field">
+      <label class="form-label">الأكاديمية الرياضية</label>
+      <select name="special_academy" class="form-select" onchange="this.form.submit()">
+        <option value="">اختر الأكاديمية</option>
+        {% for academy in special_academy_choices %}<option value="{{ academy.pk }}" {% if special_selected_academy.pk == academy.pk %}selected{% endif %}>{{ academy.name }}</option>{% endfor %}
       </select>
     </div>{% endif %}
     <div class="report-signature-field">
@@ -188,6 +201,24 @@
     <tr class="fw-bold"><td>{{ income_academy_total }}</td><td>{{ income_daily_booking_total }}</td><td>{{ income_cafeteria_total }}</td><td>{{ income_total }}</td><td>{{ income_expenses_total }}</td><td colspan="2" class="fs-5">{{ income_net_total }}</td></tr>
   </tbody>
 </table></div>
+{% endif %}
+
+{% if report_type == 'special_report' %}
+<section class="special-report-section">
+  {% if special_source == 'academies' %}
+    {% if special_selected_academy %}
+    <div class="special-total-card"><span>إجمالي دخل {{ special_selected_academy.name }}</span><strong>{{ special_academy_total }}</strong></div>
+    <div class="card p-3"><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>تاريخ السداد</th><th>الشهر المستحق</th><th>المبلغ المسدد</th><th>المبلغ المورد</th><th>ملاحظات</th></tr></thead><tbody>{% for row in special_academy_rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.month|date:'m/Y' }}</td><td>{{ row.amount }}</td><td>{{ row.supplied }}</td><td>{{ row.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="5">لا توجد سدادات لهذه الأكاديمية خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
+    {% else %}<div class="alert alert-info">اختر الأكاديمية الرياضية لعرض دخلها وتواريخ السداد.</div>{% endif %}
+  {% elif special_source == 'daily_booking' %}
+    <div class="special-total-card"><span>إجمالي دخل الحجز اليومي</span><strong>{{ special_daily_total }}</strong></div>
+    <div class="card p-3"><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>تاريخ الدخل</th><th>اسم العميل</th><th>مكان الحجز</th><th>تاريخ الحجز</th><th>الفترة</th><th>المبلغ</th></tr></thead><tbody>{% for row in special_daily_rows %}<tr><td>{{ row.income_date|date:'d/m/Y' }}</td><td>{{ row.customer_name }}</td><td>{{ row.venue }}</td><td>{{ row.booking_date|date:'d/m/Y' }}</td><td>{{ row.start_time }} - {{ row.end_time }}</td><td>{{ row.total_amount }}</td></tr>{% empty %}<tr><td colspan="6">لا يوجد دخل حجز يومي خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
+  {% else %}
+    <div class="special-totals-grid"><div class="special-total-card income"><span>إجمالي دخل الكافيتريا</span><strong>{{ special_cafeteria_income_total }}</strong></div><div class="special-total-card expense"><span>إجمالي مصروفات الكافيتريا</span><strong>{{ special_cafeteria_expense_total }}</strong></div></div>
+    <div class="card p-3 mb-4"><h4 class="mb-3">دخل الكافيتريا</h4><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>التاريخ</th><th>الفئة</th><th>الصنف</th><th>الكمية</th><th>سعر البيع</th><th>الإجمالي</th></tr></thead><tbody>{% for row in special_cafeteria_income_rows %}<tr><td>{{ row.sale_date|date:'d/m/Y' }}</td><td>{{ row.item.category.name }}</td><td>{{ row.item.name }}</td><td>{{ row.quantity }}</td><td>{{ row.unit_price }}</td><td>{{ row.total_amount }}</td></tr>{% empty %}<tr><td colspan="6">لا يوجد دخل كافيتريا خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card p-3"><h4 class="mb-3">مصروفات الكافيتريا</h4><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>التاريخ</th><th>نوع المصروف</th><th>البيان</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>{% for row in special_cafeteria_expense_rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.kind }}</td><td>{{ row.title }}</td><td>{{ row.amount }}</td><td>{{ row.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="5">لا توجد مصروفات كافيتريا خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
+  {% endif %}
+</section>
 {% endif %}
 
 {% if report_type == 'expenses' %}
@@ -362,6 +393,8 @@
   .report-filter-grid .report-date-field{flex:1 1 170px}
   .report-filter-grid .report-signature-field{flex:1.25 1 210px}
   .report-filter-grid .report-expense-category-field{flex:1.25 1 220px}
+  .report-filter-grid .report-special-source-field,.report-filter-grid .report-special-academy-field{flex:1.25 1 220px}
+  .special-total-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 26px;margin-bottom:18px;border:1px solid #86efac;border-radius:18px;background:#f0fdf4;box-shadow:0 10px 24px rgba(15,23,42,.07)}.special-total-card span{font-size:20px;font-weight:900}.special-total-card strong{font-size:32px;color:#166534}.special-totals-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.special-total-card.expense{border-color:#fdba74;background:#fff7ed}.special-total-card.expense strong{color:#c2410c}@media(max-width:700px){.special-totals-grid{grid-template-columns:1fr}.special-total-card{align-items:flex-start;flex-direction:column}}
   .report-filter-grid .form-select,.report-filter-grid .form-control{width:100%!important;max-width:none!important;min-width:0!important}
   .analysis-control-card{border:1px solid #dbeafe!important;background:linear-gradient(135deg,#fff,#eff6ff)!important}.analysis-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;max-width:none}.analysis-cafeteria-items-action{display:flex;flex-direction:column}.analysis-items-button{width:100%!important}.analysis-chart-card--wide{grid-column:1/-1}.analysis-chart-scroll{width:100%;overflow-x:auto;padding-bottom:4px}.cafeteria-items-canvas{direction:ltr}.analysis-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}.analysis-chart-grid.single-chart{grid-template-columns:minmax(0,1fr)}.analysis-chart-card{padding:20px!important;border:1px solid #dbeafe!important;overflow:hidden}.analysis-chart-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:14px}.analysis-chart-heading h4{font-size:21px;font-weight:900;margin:3px 0 0}.analysis-chart-kicker{display:inline-block;color:#1d4ed8;background:#dbeafe;border-radius:999px;padding:4px 10px;font:700 13px Arial,sans-serif;direction:ltr}.analysis-chart-total{min-width:130px;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:9px 12px}.analysis-chart-total small{display:block;color:#64748b;font-size:13px}.analysis-chart-total strong{display:block;font-size:22px;color:#0f172a;direction:ltr}.analysis-canvas-wrap{position:relative;width:100%;height:390px}.analysis-canvas-wrap canvas{width:100%!important;height:100%!important}.daily-average-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.daily-average-card{position:relative;overflow:hidden;padding:24px!important;border:1px solid #dbeafe!important;min-height:155px;justify-content:center}.daily-average-card:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:#0ea5e9}.daily-average-card.booking-average:before{background:#f59e0b}.daily-average-card span{font-size:18px;font-weight:800;color:#475569}.daily-average-card strong{display:block;margin:8px 0 2px;font:900 38px Arial,sans-serif;color:#0369a1;direction:ltr;text-align:right}.daily-average-card.booking-average strong{color:#b45309}.daily-average-card small{color:#64748b;font-size:15px}.average-tables-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.average-table-card{padding:0!important;overflow:hidden;border:1px solid #e2e8f0!important}.average-table-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:17px 18px;background:#e0f2fe;border-bottom:1px solid #bae6fd}.average-table-heading.booking-heading{background:#fef3c7;border-color:#fde68a}.average-table-heading h4{font-size:19px;font-weight:900;margin:0}.average-table-heading span{font-size:14px;color:#475569;white-space:nowrap}.average-table-card .table{margin:0;min-width:0}.average-table-card th,.average-table-card td{padding:12px!important}.average-sort-button{min-width:150px!important;height:38px!important;padding:6px 10px!important;font-size:14px!important;background:#fff!important;box-shadow:none!important}.daily-average-note{margin:14px 2px 0;color:#64748b;font-size:14px;text-align:center}
   @media(max-width:768px){.analysis-controls{grid-template-columns:1fr;gap:10px}.analysis-chart-grid,.daily-average-summary,.average-tables-grid{grid-template-columns:1fr;gap:12px}.analysis-chart-card{padding:14px!important}.analysis-chart-heading{flex-direction:column}.analysis-chart-total{width:100%;display:flex;align-items:center;justify-content:space-between}.analysis-chart-total small,.analysis-chart-total strong{display:inline}.analysis-canvas-wrap{height:300px}}  @media print{

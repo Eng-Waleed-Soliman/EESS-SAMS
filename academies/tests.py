@@ -2081,6 +2081,14 @@ class ApplicationFlowsTests(TestCase):
             contract_start_date=date(today.year, 1, 1), contract_end_date=date(today.year, 12, 31),
             subscription_type='fixed', monthly_subscription=1000,
         )
+        ended_academy = Academy.objects.create(
+            name='أكاديمية منتهية', sport_activity='كرة سلة', company_name='شركة منتهية',
+            manager_name='مدير سابق', manager_phone='01000000999',
+            operation_place=OPERATION_PLACE_CHOICES[0][0],
+            contract_start_date=date(today.year - 1, 1, 1),
+            contract_end_date=date(today.year - 1, 12, 31),
+            subscription_type='fixed', monthly_subscription=800,
+        )
         report_coach = AcademyMember.objects.create(
             academy=academy, role=AcademyMember.ROLE_COACH, name='مدرب تقرير',
             job_title='مدرب رئيسي', photo_data=b'photo-bytes', photo_content_type='image/png',
@@ -2115,14 +2123,14 @@ class ApplicationFlowsTests(TestCase):
 
         default_response = self.client.get(reverse('reports_home'))
         self.assertEqual(default_response.context['report_type'], 'monthly_income')
-        self.assertEqual(default_response.context['allowed_report_options'][0], ('monthly_income', 'الدخل الشهري'))
-        self.assertContains(default_response, '<option value="monthly_income" selected>الدخل الشهري</option>', html=True)
+        self.assertEqual(default_response.context['allowed_report_options'][0], ('monthly_income', 'التقرير العام'))
+        self.assertContains(default_response, '<option value="monthly_income" selected>التقرير العام</option>', html=True)
 
         response = self.client.get(reverse('reports_home'), {'report_type': 'board_members'})
         self.assertNotContains(response, 'أعضاء مجلس الإدارة')
         self.assertEqual(response.context['report_type'], 'academies')
-        self.assertEqual(len(response.context['allowed_report_options']), 7)
-        for label in ['الدخل الشهري', 'التحليل الإحصائي', 'بيانات الموظفين', 'بيانات الأكاديميات', 'المصروفات', 'الكافيتريا']:
+        self.assertEqual(len(response.context['allowed_report_options']), 8)
+        for label in ['التقرير العام', 'التقرير الخاص', 'التحليل الإحصائي', 'بيانات الموظفين', 'بيانات الأكاديميات', 'المصروفات', 'الكافيتريا']:
             self.assertContains(response, label)
         self.assertNotContains(response, 'تقرير المرتبات الشهرية والبونص')
         self.assertNotContains(response, 'تقرير مبالغ التأمين')
@@ -2177,6 +2185,37 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(response.context['income_expenses_total'], 350)
         self.assertEqual(response.context['income_total'], 860)
         self.assertEqual(response.context['income_net_total'], 510)
+
+        special_academy = self.client.get(reverse('reports_home'), {
+            'report_type': 'special_report', 'month': today.strftime('%Y-%m'),
+            'special_source': 'academies', 'special_academy': academy.pk,
+        })
+        self.assertEqual(special_academy.context['special_academy_total'], 700)
+        self.assertContains(special_academy, 'التقرير الخاص')
+        self.assertContains(special_academy, 'أكاديمية تقرير')
+        self.assertContains(special_academy, 'أكاديمية منتهية')
+        self.assertContains(special_academy, str(ended_academy.pk))
+        self.assertContains(special_academy, 'إجمالي دخل أكاديمية تقرير')
+        self.assertContains(special_academy, 'تصدير PDF')
+
+        special_daily = self.client.get(reverse('reports_home'), {
+            'report_type': 'special_report', 'range_mode': 'custom',
+            'date_from': today.isoformat(), 'date_to': today.isoformat(),
+            'special_source': 'daily_booking',
+        })
+        self.assertEqual(special_daily.context['special_daily_total'], 300)
+        self.assertContains(special_daily, 'إجمالي دخل الحجز اليومي')
+        self.assertContains(special_daily, 'عميل تقرير الدخل')
+
+        special_cafeteria = self.client.get(reverse('reports_home'), {
+            'report_type': 'special_report', 'month': today.strftime('%Y-%m'),
+            'special_source': 'cafeteria',
+        })
+        self.assertEqual(special_cafeteria.context['special_cafeteria_income_total'], 60)
+        self.assertEqual(special_cafeteria.context['special_cafeteria_expense_total'], 50)
+        self.assertContains(special_cafeteria, 'دخل الكافيتريا')
+        self.assertContains(special_cafeteria, 'مصروفات الكافيتريا')
+        self.assertContains(special_cafeteria, 'صنف إحصائيات')
 
         training_start_year = today.year if today.month >= 7 else today.year - 1
         training_year = f'{training_start_year}-{training_start_year + 1}'

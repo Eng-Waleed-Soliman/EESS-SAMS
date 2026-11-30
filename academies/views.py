@@ -508,6 +508,7 @@ def _ensure_user_profile(user):
 
 REPORT_PERMISSION_FIELDS = {
     'monthly_income': 'can_report_income',
+    'special_report': 'can_report_income',
     'statistical_analysis': 'can_report_income',
     'employees': 'can_report_employees',
     'academies': 'can_report_income',
@@ -551,7 +552,8 @@ SIDEBAR_PERMISSION_MODULES = [
 ]
 
 REPORT_TYPE_OPTIONS = [
-    ('monthly_income', 'الدخل الشهري'),
+    ('monthly_income', 'التقرير العام'),
+    ('special_report', 'التقرير الخاص'),
     ('statistical_analysis', 'التحليل الإحصائي'),
     ('employees', 'بيانات الموظفين'),
     ('academies', 'بيانات الأكاديميات'),
@@ -613,6 +615,7 @@ def _user_allowed_report_types(user):
             'employees': ('employees',),
             'academies': ('income', 'academy_rent_payments', 'deposits', 'board_members', 'shareholders'),
             'monthly_income': ('company_income', 'income', 'academy_rent_payments', 'daily_booking_monthly'),
+            'special_report': ('company_income', 'income', 'academy_rent_payments', 'daily_booking_monthly'),
             'statistical_analysis': ('company_income', 'income', 'academy_rent_payments', 'daily_booking_monthly'),
             'expenses': ('expenses', 'monthly_expenses', 'daily_expenses', 'operating_expenses'),
             'cafeteria': ('cafeteria', 'cafeteria_inventory', 'cafeteria_sales', 'cafeteria_purchases'),
@@ -5407,6 +5410,22 @@ def reports_home_v2(request):
         'cafeteria_hospitality_groups': [],
         'cafeteria_hospitality_total': 0,
         'security_rows': [],
+        'special_source': 'academies',
+        'special_source_options': [
+            ('academies', 'الأكاديميات الرياضية'),
+            ('daily_booking', 'الحجز اليومي'),
+            ('cafeteria', 'الكافيتريا'),
+        ],
+        'special_academy_choices': [],
+        'special_selected_academy': None,
+        'special_academy_rows': [],
+        'special_academy_total': 0,
+        'special_daily_rows': [],
+        'special_daily_total': 0,
+        'special_cafeteria_income_rows': [],
+        'special_cafeteria_income_total': 0,
+        'special_cafeteria_expense_rows': [],
+        'special_cafeteria_expense_total': 0,
     }
     employee_qs = Employee.objects.all()
     booking_checkout_qs = DailyBookingCheckout.objects.all()
@@ -5424,6 +5443,125 @@ def reports_home_v2(request):
 
     if report_type == 'employees':
         context['employees'] = employee_qs
+
+    elif report_type == 'special_report':
+        special_source = request.GET.get('special_source', 'academies')
+        if special_source not in {'academies', 'daily_booking', 'cafeteria'}:
+            special_source = 'academies'
+        context['special_source'] = special_source
+        context['print_report_title'] = f'التقرير الخاص - {dict(context["special_source_options"])[special_source]}'
+
+        academy_choices = Academy.objects.select_related('branch').defer(
+            'logo_data', 'website_image_data', 'manager_photo_data',
+            'branch__logo_data', 'branch__image_data',
+        ).order_by('name')
+        if not all_branches:
+            academy_choices = academy_choices.filter(branch=active_branch)
+        context['special_academy_choices'] = academy_choices
+        try:
+            selected_academy_id = int(request.GET.get('special_academy', '') or 0)
+        except (TypeError, ValueError):
+            selected_academy_id = 0
+        selected_academy = academy_choices.filter(pk=selected_academy_id).first() if selected_academy_id else None
+        context['special_selected_academy'] = selected_academy
+
+        if special_source == 'academies' and selected_academy:
+            entry_rows = list(
+                AcademyRentPaymentEntry.objects.filter(
+                    payment__academy=selected_academy,
+                    payment_date__range=(start, end),
+                ).select_related('payment').order_by('-payment_date', '-id')
+            )
+            legacy_rows = list(
+                AcademyMonthlyRentPayment.objects.filter(
+                    academy=selected_academy,
+                    payment_date__range=(start, end),
+                    entries__isnull=True,
+                    paid_amount__gt=0,
+                ).order_by('-payment_date', '-month')
+            )
+            academy_rows = [
+                {
+                    'date': row.payment_date,
+                    'month': row.payment.month,
+                    'amount': row.paid_amount,
+                    'supplied': row.supplied_amount,
+                    'notes': row.notes,
+                }
+                for row in entry_rows
+            ] + [
+                {
+                    'date': row.payment_date,
+                    'month': row.month,
+                    'amount': row.paid_amount,
+                    'supplied': row.supplied_amount,
+                    'notes': row.notes,
+                }
+                for row in legacy_rows
+            ]
+            academy_rows.sort(key=lambda row: row['date'], reverse=True)
+            context['special_academy_rows'] = academy_rows
+            context['special_academy_total'] = sum(int(row['amount'] or 0) for row in academy_rows)
+
+        elif special_source == 'daily_booking':
+            daily_rows = list(
+                booking_checkout_qs.filter(income_date__range=(start, end))
+                .select_related('booking').order_by('-income_date', '-id')
+            )
+            context['special_daily_rows'] = daily_rows
+            context['special_daily_total'] = sum(int(row.total_amount or 0) for row in daily_rows)
+
+        elif special_source == 'cafeteria':
+            cafeteria_sales = list(
+                CafeteriaSale.objects.filter(
+                    sale_date__range=(start, end), item__in=cafeteria_item_qs,
+                ).select_related('item', 'item__category').order_by('-sale_date', '-id')
+            )
+            cafeteria_purchases = list(
+                CafeteriaPurchase.objects.filter(
+                    purchase_date__range=(start, end), item__in=cafeteria_item_qs,
+                ).select_related('item', 'item__category').order_by('-purchase_date', '-id')
+            )
+            cafeteria_operating = list(
+                cafeteria_operating_expense_qs.filter(expense_date__range=(start, end))
+                .select_related('created_by').order_by('-expense_date', '-id')
+            )
+            categorized_purchases = list(_cafeteria_purchase_expense_rows(
+                monthly_expense_qs.filter(expense_month__range=(start, end)).select_related('category')
+            ))
+            expense_rows = [
+                {
+                    'date': row.purchase_date,
+                    'kind': 'شراء أصناف',
+                    'title': row.item.name,
+                    'amount': row.total_amount,
+                    'notes': row.notes,
+                }
+                for row in cafeteria_purchases
+            ] + [
+                {
+                    'date': row.expense_date,
+                    'kind': 'مصروف تشغيل',
+                    'title': row.title,
+                    'amount': row.amount,
+                    'notes': '',
+                }
+                for row in cafeteria_operating
+            ] + [
+                {
+                    'date': row.expense_month,
+                    'kind': 'مشتروات مسجلة بالمصروفات',
+                    'title': row.category.name if row.category_id else row.title,
+                    'amount': row.amount,
+                    'notes': row.notes,
+                }
+                for row in categorized_purchases
+            ]
+            expense_rows.sort(key=lambda row: row['date'], reverse=True)
+            context['special_cafeteria_income_rows'] = cafeteria_sales
+            context['special_cafeteria_income_total'] = sum(row.total_amount for row in cafeteria_sales)
+            context['special_cafeteria_expense_rows'] = expense_rows
+            context['special_cafeteria_expense_total'] = sum(int(row['amount'] or 0) for row in expense_rows)
 
     elif report_type == 'academies':
         subscription_labels = {
