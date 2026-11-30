@@ -5518,12 +5518,18 @@ def reports_home_v2(request):
             cafeteria_sales = list(
                 CafeteriaSale.objects.filter(
                     sale_date__range=(start, end), item__in=cafeteria_item_qs,
-                ).select_related('item', 'item__category').order_by('-sale_date', '-id')
+                ).select_related('item', 'item__category').only(
+                    'sale_date', 'quantity', 'unit_price', 'addon_quantity', 'addon_unit_price',
+                    'item__name', 'item__item_type', 'item__category__name',
+                ).order_by('-sale_date', '-id')
             )
             cafeteria_purchases = list(
                 CafeteriaPurchase.objects.filter(
                     purchase_date__range=(start, end), item__in=cafeteria_item_qs,
-                ).select_related('item', 'item__category').order_by('-purchase_date', '-id')
+                ).select_related('item', 'item__category').only(
+                    'purchase_date', 'quantity', 'unit_price', 'notes',
+                    'item__name', 'item__item_type', 'item__category__name',
+                ).order_by('-purchase_date', '-id')
             )
             cafeteria_operating = list(
                 cafeteria_operating_expense_qs.filter(expense_date__range=(start, end))
