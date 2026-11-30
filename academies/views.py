@@ -5465,23 +5465,25 @@ def reports_home_v2(request):
         selected_academy = academy_choices.filter(pk=selected_academy_id).first() if selected_academy_id else None
         context['special_selected_academy'] = selected_academy
 
-        if special_source == 'academies' and selected_academy:
+        if special_source == 'academies':
+            academy_scope = academy_choices.filter(pk=selected_academy.pk) if selected_academy else academy_choices
             entry_rows = list(
                 AcademyRentPaymentEntry.objects.filter(
-                    payment__academy=selected_academy,
+                    payment__academy__in=academy_scope,
                     payment_date__range=(start, end),
-                ).select_related('payment').order_by('-payment_date', '-id')
+                ).select_related('payment', 'payment__academy').order_by('-payment_date', '-id')
             )
             legacy_rows = list(
                 AcademyMonthlyRentPayment.objects.filter(
-                    academy=selected_academy,
+                    academy__in=academy_scope,
                     payment_date__range=(start, end),
                     entries__isnull=True,
                     paid_amount__gt=0,
-                ).order_by('-payment_date', '-month')
+                ).select_related('academy').order_by('-payment_date', '-month')
             )
             academy_rows = [
                 {
+                    'academy': row.payment.academy,
                     'date': row.payment_date,
                     'month': row.payment.month,
                     'amount': row.paid_amount,
@@ -5491,6 +5493,7 @@ def reports_home_v2(request):
                 for row in entry_rows
             ] + [
                 {
+                    'academy': row.academy,
                     'date': row.payment_date,
                     'month': row.month,
                     'amount': row.paid_amount,

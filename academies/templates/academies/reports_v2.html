@@ -20,8 +20,8 @@
     {% if report_type != 'academies' and report_type != 'statistical_analysis' %}<div class="report-range-field">
       <label class="form-label">نوع الفترة</label>
       <select id="rangeMode" name="range_mode" class="form-select" onchange="toggleReportRange();this.form.submit()">
-        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>{% if report_type == 'expenses' %}شهر محدد{% elif report_type == 'special_report' %}الشهر والسنة{% else %}تقرير شهري{% endif %}</option>
-        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>{% if report_type == 'expenses' %}عن فترة{% elif report_type == 'special_report' %}عن مدة{% else %}عن فترة محددة{% endif %}</option>
+        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>{% if report_type == 'expenses' %}شهر محدد{% else %}تقرير شهري{% endif %}</option>
+        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>{% if report_type == 'expenses' %}عن فترة{% elif report_type == 'special_report' %}تقرير عن مدة{% else %}عن فترة محددة{% endif %}</option>
       </select>
     </div>
     <div id="monthRangeField" class="report-date-field" {% if range_mode == 'custom' %}style="display:none"{% endif %}>
@@ -40,14 +40,14 @@
     </div>{% endif %}
     {% if report_type == 'special_report' %}<div class="report-special-source-field">
       <label class="form-label">مصدر التقرير</label>
-      <select name="special_source" class="form-select" onchange="this.form.submit()">
+      <select id="specialReportSource" name="special_source" class="form-select" onchange="toggleSpecialAcademyField();this.form.submit()">
         {% for value,label in special_source_options %}<option value="{{ value }}" {% if special_source == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>{% endif %}
-    {% if report_type == 'special_report' and special_source == 'academies' %}<div class="report-special-academy-field">
+    {% if report_type == 'special_report' %}<div id="specialAcademyField" class="report-special-academy-field" {% if special_source != 'academies' %}style="display:none"{% endif %}>
       <label class="form-label">الأكاديمية الرياضية</label>
       <select name="special_academy" class="form-select" onchange="this.form.submit()">
-        <option value="">اختر الأكاديمية</option>
+        <option value="">جميع الأكاديميات</option>
         {% for academy in special_academy_choices %}<option value="{{ academy.pk }}" {% if special_selected_academy.pk == academy.pk %}selected{% endif %}>{{ academy.name }}</option>{% endfor %}
       </select>
     </div>{% endif %}
@@ -206,10 +206,8 @@
 {% if report_type == 'special_report' %}
 <section class="special-report-section">
   {% if special_source == 'academies' %}
-    {% if special_selected_academy %}
-    <div class="special-total-card"><span>إجمالي دخل {{ special_selected_academy.name }}</span><strong>{{ special_academy_total }}</strong></div>
-    <div class="card p-3"><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>تاريخ السداد</th><th>الشهر المستحق</th><th>المبلغ المسدد</th><th>المبلغ المورد</th><th>ملاحظات</th></tr></thead><tbody>{% for row in special_academy_rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.month|date:'m/Y' }}</td><td>{{ row.amount }}</td><td>{{ row.supplied }}</td><td>{{ row.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="5">لا توجد سدادات لهذه الأكاديمية خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
-    {% else %}<div class="alert alert-info">اختر الأكاديمية الرياضية لعرض دخلها وتواريخ السداد.</div>{% endif %}
+    <div class="special-total-card"><span>{% if special_selected_academy %}إجمالي دخل {{ special_selected_academy.name }}{% else %}إجمالي دخل جميع الأكاديميات{% endif %}</span><strong>{{ special_academy_total }}</strong></div>
+    <div class="card p-3"><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>الأكاديمية</th><th>تاريخ السداد</th><th>الشهر المستحق</th><th>المبلغ المسدد</th><th>المبلغ المورد</th><th>ملاحظات</th></tr></thead><tbody>{% for row in special_academy_rows %}<tr><td>{{ row.academy.name }}</td><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.month|date:'m/Y' }}</td><td>{{ row.amount }}</td><td>{{ row.supplied }}</td><td>{{ row.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="6">لا توجد سدادات للأكاديميات خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
   {% elif special_source == 'daily_booking' %}
     <div class="special-total-card"><span>إجمالي دخل الحجز اليومي</span><strong>{{ special_daily_total }}</strong></div>
     <div class="card p-3"><div class="table-responsive"><table class="table table-striped text-center align-middle mb-0"><thead><tr><th>تاريخ الدخل</th><th>اسم العميل</th><th>مكان الحجز</th><th>تاريخ الحجز</th><th>الفترة</th><th>المبلغ</th></tr></thead><tbody>{% for row in special_daily_rows %}<tr><td>{{ row.income_date|date:'d/m/Y' }}</td><td>{{ row.customer_name }}</td><td>{{ row.venue }}</td><td>{{ row.booking_date|date:'d/m/Y' }}</td><td>{{ row.start_time }} - {{ row.end_time }}</td><td>{{ row.total_amount }}</td></tr>{% empty %}<tr><td colspan="6">لا يوجد دخل حجز يومي خلال الفترة المختارة.</td></tr>{% endfor %}</tbody></table></div></div>
@@ -486,6 +484,13 @@ function toggleReportRange(){
   document.getElementById('dateFromField').style.display = custom ? '' : 'none';
   document.getElementById('dateToField').style.display = custom ? '' : 'none';
 }
+function toggleSpecialAcademyField(){
+  const source = document.getElementById('specialReportSource');
+  const academyField = document.getElementById('specialAcademyField');
+  if(!source || !academyField) return;
+  academyField.style.display = source.value === 'academies' ? '' : 'none';
+}
+toggleSpecialAcademyField();
 function updateReportSignature(){
   const selector = document.getElementById('signatureTitle');
   document.getElementById('printSignatureTitle').textContent = selector.options[selector.selectedIndex].text;

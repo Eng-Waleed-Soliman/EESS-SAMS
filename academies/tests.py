@@ -2197,6 +2197,16 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(special_academy, str(ended_academy.pk))
         self.assertContains(special_academy, 'إجمالي دخل أكاديمية تقرير')
         self.assertContains(special_academy, 'تصدير PDF')
+        self.assertContains(special_academy, 'تقرير شهري')
+        self.assertContains(special_academy, 'تقرير عن مدة')
+        self.assertContains(special_academy, 'جميع الأكاديميات')
+
+        all_academies = self.client.get(reverse('reports_home'), {
+            'report_type': 'special_report', 'month': today.strftime('%Y-%m'),
+            'special_source': 'academies',
+        })
+        self.assertEqual(all_academies.context['special_academy_total'], 700)
+        self.assertContains(all_academies, 'إجمالي دخل جميع الأكاديميات')
 
         special_daily = self.client.get(reverse('reports_home'), {
             'report_type': 'special_report', 'range_mode': 'custom',
@@ -2206,6 +2216,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(special_daily.context['special_daily_total'], 300)
         self.assertContains(special_daily, 'إجمالي دخل الحجز اليومي')
         self.assertContains(special_daily, 'عميل تقرير الدخل')
+        self.assertContains(special_daily, 'id="specialAcademyField" class="report-special-academy-field" style="display:none"')
 
         special_cafeteria = self.client.get(reverse('reports_home'), {
             'report_type': 'special_report', 'month': today.strftime('%Y-%m'),
@@ -2216,6 +2227,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(special_cafeteria, 'دخل الكافيتريا')
         self.assertContains(special_cafeteria, 'مصروفات الكافيتريا')
         self.assertContains(special_cafeteria, 'صنف إحصائيات')
+        self.assertContains(special_cafeteria, 'id="specialAcademyField" class="report-special-academy-field" style="display:none"')
 
         training_start_year = today.year if today.month >= 7 else today.year - 1
         training_year = f'{training_start_year}-{training_start_year + 1}'
