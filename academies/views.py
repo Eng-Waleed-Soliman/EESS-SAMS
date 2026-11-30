@@ -5400,6 +5400,8 @@ def reports_home_v2(request):
         'monthly_expense_rows': [],
         'daily_expense_rows': [],
         'expense_report_rows': [],
+        'expense_category_choices': [],
+        'selected_expense_category': '',
         'cafeteria_rows': [],
         'cafeteria_statistics': [],
         'cafeteria_hospitality_groups': [],
@@ -5878,19 +5880,30 @@ def reports_home_v2(request):
         })
 
     elif report_type == 'expenses':
-        monthly_rows = list(monthly_expense_qs.filter(
-            expense_month__range=(start, end)
-        ).select_related('category'))
-        daily_rows = list(daily_expense_qs.filter(
-            expense_date__range=(start, end)
-        ).select_related('created_by'))
+        expense_category_choices = ExpenseCategory.objects.order_by('name')
+        try:
+            selected_expense_category_id = int(request.GET.get('expense_category', '') or 0)
+        except (TypeError, ValueError):
+            selected_expense_category_id = 0
+        selected_expense_category = expense_category_choices.filter(
+            pk=selected_expense_category_id
+        ).first() if selected_expense_category_id else None
+        monthly_rows_qs = monthly_expense_qs.filter(expense_month__range=(start, end))
+        daily_rows_qs = daily_expense_qs.filter(expense_date__range=(start, end))
+        if selected_expense_category:
+            monthly_rows_qs = monthly_rows_qs.filter(
+                Q(category=selected_expense_category)
+                | Q(category__isnull=True, title=selected_expense_category.name)
+            )
+            daily_rows_qs = daily_rows_qs.filter(title=selected_expense_category.name)
+        monthly_rows = list(monthly_rows_qs.select_related('category'))
+        daily_rows = list(daily_rows_qs.select_related('created_by'))
         monthly_total = sum(int(row.amount or 0) for row in monthly_rows)
         daily_total = sum(int(row.amount or 0) for row in daily_rows)
         expense_report_rows = [
             {
                 'date': row.expense_month,
-                'kind': 'مصروف شهري',
-                'title': row.category.name if row.category_id else row.title,
+                'category_name': row.category.name if row.category_id else row.title,
                 'amount': row.amount,
                 'created_by': '-',
                 'notes': row.notes,
@@ -5899,8 +5912,7 @@ def reports_home_v2(request):
         ] + [
             {
                 'date': row.expense_date,
-                'kind': 'مصروف يومي',
-                'title': row.title,
+                'category_name': row.title,
                 'amount': row.amount,
                 'created_by': row.created_by_display,
                 'notes': row.notes,
@@ -5912,6 +5924,8 @@ def reports_home_v2(request):
             'monthly_expense_rows': monthly_rows,
             'daily_expense_rows': daily_rows,
             'expense_report_rows': expense_report_rows,
+            'expense_category_choices': expense_category_choices,
+            'selected_expense_category': str(selected_expense_category_id or ''),
             'monthly_expenses_total': monthly_total,
             'daily_expenses_total': daily_total,
             'all_expenses_total': int(monthly_total) + int(daily_total),

@@ -3315,25 +3315,53 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(response.context['total'], 750)
         self.assertContains(response, '<th>فئة المصروف</th>', html=True)
 
+        other_category = ExpenseCategory.objects.create(name='مرافق', notes='مصروفات المرافق')
+        MonthlyExpense.objects.create(
+            category=other_category,
+            title=other_category.name,
+            expense_month=date(2026, 11, 20),
+            amount=300,
+            notes='مرافق شهر نوفمبر',
+        )
+
         expense_report = self.client.get(reverse('reports_home'), {
             'report_type': 'expenses',
             'month': '2026-11',
-            'section': 'monthly',
             'branch_id': 'all',
         })
-        self.assertEqual(expense_report.context['monthly_expenses_total'], 750)
-        self.assertEqual(expense_report.context['all_expenses_total'], 750)
+        self.assertEqual(expense_report.context['monthly_expenses_total'], 1050)
+        self.assertEqual(expense_report.context['all_expenses_total'], 1050)
         self.assertContains(expense_report, category.name)
+        self.assertContains(expense_report, other_category.name)
         self.assertContains(expense_report, 'صيانة شهر نوفمبر')
+        self.assertContains(expense_report, 'name="expense_category"')
+        self.assertContains(expense_report, '<th>فئة المصروف</th>', html=True)
+        self.assertNotContains(expense_report, '<th>نوع المصروف</th>', html=True)
+
+        filtered_expense_report = self.client.get(reverse('reports_home'), {
+            'report_type': 'expenses',
+            'month': '2026-11',
+            'expense_category': category.pk,
+            'branch_id': 'all',
+        })
+        self.assertEqual(filtered_expense_report.context['all_expenses_total'], 750)
+        self.assertEqual(len(filtered_expense_report.context['expense_report_rows']), 1)
+        self.assertContains(filtered_expense_report, 'صيانة شهر نوفمبر')
+        self.assertNotContains(filtered_expense_report, 'مرافق شهر نوفمبر')
+        self.assertContains(
+            filtered_expense_report,
+            f'<option value="{category.pk}" selected>{category.name}</option>',
+            html=True,
+        )
 
         income_report = self.client.get(reverse('reports_home'), {
             'report_type': 'monthly_income',
             'month': '2026-11',
             'branch_id': 'all',
         })
-        self.assertEqual(income_report.context['income_expenses_total'], 750)
-        self.assertEqual(income_report.context['income_net_total'], -750)
-        self.assertEqual(income_report.context['income_expense_rows'][0]['title'], category.name)
+        self.assertEqual(income_report.context['income_expenses_total'], 1050)
+        self.assertEqual(income_report.context['income_net_total'], -1050)
+        self.assertEqual(len(income_report.context['income_expense_rows']), 2)
 
     def test_settings_has_expense_categories_management(self):
         self.user.is_staff = True
