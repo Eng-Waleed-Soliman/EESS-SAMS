@@ -2319,6 +2319,22 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(response.context['daily_expenses_total'], 100)
         self.assertEqual(response.context['all_expenses_total'], 300)
         self.assertContains(response, 'مصروف يومي تقرير')
+        self.assertContains(response, 'مصروف شهري تقرير')
+        self.assertEqual(len(response.context['expense_report_rows']), 2)
+        self.assertContains(response, 'شهر محدد')
+        self.assertContains(response, 'عن فترة')
+        self.assertNotContains(response, 'section=monthly')
+        self.assertNotContains(response, 'section=daily')
+        self.assertNotContains(response, 'onclick="printReport(false)"')
+
+        custom_expenses = self.client.get(reverse('reports_home'), {
+            'report_type': 'expenses', 'range_mode': 'custom',
+            'date_from': today.isoformat(), 'date_to': today.isoformat(),
+        })
+        self.assertEqual(custom_expenses.context['range_mode'], 'custom')
+        self.assertEqual(len(custom_expenses.context['expense_report_rows']), 1)
+        self.assertContains(custom_expenses, 'مصروف يومي تقرير')
+        self.assertNotContains(custom_expenses, 'مصروف شهري تقرير')
 
         response = self.client.get(reverse('reports_home'), {
             'report_type': 'cafeteria', 'month': today.strftime('%Y-%m'), 'section': 'statistics',
@@ -2333,10 +2349,10 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'إجمالي مشتروات أصناف الكافيتريا')
         self.assertNotContains(response, reverse('operating_expense_list'))
         response = self.client.get(reverse('cafe_item_list'))
-        self.assertContains(response, 'مشتروات أصناف الكافيتريا')
+        self.assertContains(response, 'مخزون الكافيتريا')
         self.assertNotContains(response, reverse('operating_expense_list'))
         response = self.client.get(reverse('cafe_sale_list'))
-        self.assertContains(response, 'مشتروات أصناف الكافيتريا')
+        self.assertContains(response, 'مخزون الكافيتريا')
 
     def test_dashboard_shows_activity_cards_instead_of_financial_cards(self):
         UserPermission.objects.update_or_create(user=self.user, defaults={'can_dashboard': True})

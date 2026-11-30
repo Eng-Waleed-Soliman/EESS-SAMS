@@ -5,7 +5,7 @@
   <h3>{{ report_title }}</h3>
   <div class="d-flex gap-2 flex-wrap no-print">
     <button type="button" class="btn btn-danger" onclick="printReport(true)">{% if report_type == 'statistical_analysis' %}تصدير PDF للرسم البياني{% else %}تصدير PDF{% endif %}</button>
-    <button type="button" class="btn btn-outline-primary" onclick="printReport(false)">طباعة</button>
+    {% if report_type != 'expenses' %}<button type="button" class="btn btn-outline-primary" onclick="printReport(false)">طباعة</button>{% endif %}
   </div>
 </div>
 
@@ -20,8 +20,8 @@
     {% if report_type != 'academies' and report_type != 'statistical_analysis' %}<div class="report-range-field">
       <label class="form-label">نوع الفترة</label>
       <select id="rangeMode" name="range_mode" class="form-select" onchange="toggleReportRange();this.form.submit()">
-        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>تقرير شهري</option>
-        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>عن فترة محددة</option>
+        <option value="month" {% if range_mode == 'month' %}selected{% endif %}>{% if report_type == 'expenses' %}شهر محدد{% else %}تقرير شهري{% endif %}</option>
+        <option value="custom" {% if range_mode == 'custom' %}selected{% endif %}>{% if report_type == 'expenses' %}عن فترة{% else %}عن فترة محددة{% endif %}</option>
       </select>
     </div>
     <div id="monthRangeField" class="report-date-field" {% if range_mode == 'custom' %}style="display:none"{% endif %}>
@@ -184,10 +184,15 @@
 {% endif %}
 
 {% if report_type == 'expenses' %}
-<div class="d-flex gap-2 flex-wrap mb-3"><a class="btn {% if section == 'summary' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=expenses&month={{ month_value }}&section=summary">إجمالي المصروفات</a><a class="btn {% if section == 'monthly' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=expenses&month={{ month_value }}&section=monthly">المصروفات الشهرية</a><a class="btn {% if section == 'daily' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=expenses&month={{ month_value }}&section=daily">المصروفات اليومية</a></div>
-<div class="row g-3 mb-4"><div class="col-md-4"><div class="card p-3"><b>المصروفات الشهرية</b><h3>{{ monthly_expenses_total }}</h3></div></div><div class="col-md-4"><div class="card p-3"><b>المصروفات اليومية</b><h3>{{ daily_expenses_total }}</h3></div></div><div class="col-md-4"><div class="card p-3"><b>إجمالي المصروفات</b><h3>{{ all_expenses_total }}</h3></div></div></div>
-{% if section == 'monthly' %}<div class="card p-3"><table class="table table-striped text-center"><thead><tr><th>التاريخ</th><th>فئة المصروف</th><th>القيمة</th><th>ملاحظات</th></tr></thead><tbody>{% for expense in monthly_expense_rows %}<tr><td>{{ expense.expense_month|date:'d/m/Y' }}</td><td>{{ expense.category.name|default:expense.title }}</td><td>{{ expense.amount }}</td><td>{{ expense.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="4">لا توجد مصروفات شهرية</td></tr>{% endfor %}</tbody></table></div>{% endif %}
-{% if section == 'daily' %}<div class="card p-3"><table class="table table-striped text-center"><thead><tr><th>التاريخ</th><th>البيان</th><th>القيمة</th><th>أدخل بواسطة</th><th>ملاحظات</th></tr></thead><tbody>{% for expense in daily_expense_rows %}<tr><td>{{ expense.expense_date|date:'d/m/Y' }}</td><td>{{ expense.title }}</td><td>{{ expense.amount }}</td><td>{{ expense.created_by_display }}</td><td>{{ expense.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="5">لا توجد مصروفات يومية</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<div class="card p-3 expenses-complete-report">
+  <div class="table-responsive"><table class="table table-striped text-center align-middle mb-0">
+    <thead><tr><th>التاريخ</th><th>نوع المصروف</th><th>البيان</th><th>القيمة</th><th>أدخل بواسطة</th><th>ملاحظات</th></tr></thead>
+    <tbody>
+      {% for expense in expense_report_rows %}<tr><td>{{ expense.date|date:'d/m/Y' }}</td><td>{{ expense.kind }}</td><td>{{ expense.title }}</td><td>{{ expense.amount }}</td><td>{{ expense.created_by }}</td><td>{{ expense.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="6">لا توجد مصروفات خلال الفترة المختارة.</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr class="table-light fw-bold"><th colspan="3">إجمالي المصروفات</th><th>{{ all_expenses_total }}</th><th colspan="2">-</th></tr></tfoot>
+  </table></div>
+</div>
 {% endif %}
 
 {% if report_type == 'cafeteria' %}

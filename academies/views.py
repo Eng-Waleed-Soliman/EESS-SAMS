@@ -5399,6 +5399,7 @@ def reports_home_v2(request):
         'income_rows': [],
         'monthly_expense_rows': [],
         'daily_expense_rows': [],
+        'expense_report_rows': [],
         'cafeteria_rows': [],
         'cafeteria_statistics': [],
         'cafeteria_hospitality_groups': [],
@@ -5877,15 +5878,40 @@ def reports_home_v2(request):
         })
 
     elif report_type == 'expenses':
-        monthly_rows = monthly_expense_qs.filter(
+        monthly_rows = list(monthly_expense_qs.filter(
             expense_month__range=(start, end)
-        ).select_related('category')
-        daily_rows = daily_expense_qs.filter(expense_date__range=(start, end)).select_related('created_by')
-        monthly_total = monthly_rows.aggregate(total=Sum('amount'))['total'] or 0
-        daily_total = daily_rows.aggregate(total=Sum('amount'))['total'] or 0
+        ).select_related('category'))
+        daily_rows = list(daily_expense_qs.filter(
+            expense_date__range=(start, end)
+        ).select_related('created_by'))
+        monthly_total = sum(int(row.amount or 0) for row in monthly_rows)
+        daily_total = sum(int(row.amount or 0) for row in daily_rows)
+        expense_report_rows = [
+            {
+                'date': row.expense_month,
+                'kind': 'مصروف شهري',
+                'title': row.category.name if row.category_id else row.title,
+                'amount': row.amount,
+                'created_by': '-',
+                'notes': row.notes,
+            }
+            for row in monthly_rows
+        ] + [
+            {
+                'date': row.expense_date,
+                'kind': 'مصروف يومي',
+                'title': row.title,
+                'amount': row.amount,
+                'created_by': row.created_by_display,
+                'notes': row.notes,
+            }
+            for row in daily_rows
+        ]
+        expense_report_rows.sort(key=lambda row: row['date'], reverse=True)
         context.update({
             'monthly_expense_rows': monthly_rows,
             'daily_expense_rows': daily_rows,
+            'expense_report_rows': expense_report_rows,
             'monthly_expenses_total': monthly_total,
             'daily_expenses_total': daily_total,
             'all_expenses_total': int(monthly_total) + int(daily_total),
