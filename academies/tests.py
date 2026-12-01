@@ -3553,6 +3553,7 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'مدير النشاط الرياضي')
         self.assertContains(response, 'مدير التشغيل')
         self.assertContains(response, 'class="payroll-details-action"')
+        self.assertContains(response, '<th>اسم الموظف</th>', html=True)
         self.assertContains(response, 'id="payrollDetailsModal"')
         self.assertContains(response, 'اسم الموظف')
         self.assertContains(response, 'أساسي المرتب')
