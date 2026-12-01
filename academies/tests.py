@@ -125,10 +125,48 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'class="employee-row-menu"')
         self.assertContains(response, f'فتح إجراءات الموظف {employee.name}')
         self.assertContains(response, reverse('employee_update', args=[employee.pk]))
+        self.assertContains(response, reverse('employee_terminate', args=[employee.pk]))
         self.assertContains(response, reverse('employee_delete', args=[employee.pk]))
+        self.assertContains(response, 'إنهاء عمل')
         self.assertContains(response, 'class="employee-delete-action"')
         self.assertNotContains(response, 'btn btn-sm btn-outline-primary')
         self.assertContains(response, "if(event.key === 'Escape')")
+
+    def test_company_management_switches_between_employees_and_shareholders(self):
+        employees_response = self.client.get(reverse('employee_list'))
+        shareholders_response = self.client.get(reverse('shareholder_list'))
+
+        for response in (employees_response, shareholders_response):
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, '<h3>إدارة الشركة</h3>', html=True)
+            self.assertContains(response, 'id="companySectionSelect"')
+            self.assertContains(response, reverse('employee_list'))
+            self.assertContains(response, reverse('shareholder_list'))
+
+    def test_employee_termination_records_reason_date_and_notes(self):
+        employee = Employee.objects.create(name='موظف إنهاء عمل', salary=6000)
+        termination_url = reverse('employee_terminate', args=[employee.pk])
+
+        page = self.client.get(termination_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'سبب إنهاء العمل')
+        self.assertContains(page, 'استقالة')
+        self.assertContains(page, 'إقالة')
+        self.assertContains(page, 'وفاة')
+        self.assertContains(page, 'id="terminationDetails"')
+
+        response = self.client.post(termination_url, {
+            'termination_reason': Employee.TERMINATION_RESIGNATION,
+            'termination_date': '2026-12-01',
+            'termination_notes': 'تم تسليم العهدة.',
+        })
+
+        self.assertRedirects(response, reverse('employee_list'))
+        employee.refresh_from_db()
+        self.assertEqual(employee.termination_reason, Employee.TERMINATION_RESIGNATION)
+        self.assertEqual(employee.termination_date, date(2026, 12, 1))
+        self.assertEqual(employee.termination_notes, 'تم تسليم العهدة.')
+        self.assertTrue(employee.is_terminated)
 
     def test_create_independent_user_with_selected_permissions_and_login(self):
         self.user.is_superuser = True
@@ -3485,11 +3523,17 @@ class ApplicationFlowsTests(TestCase):
         zero_salary_employee = Employee.objects.create(
             name='موظف بدون مرتب', job_title='متطوع', salary=0,
         )
+        terminated_employee = Employee.objects.create(
+            name='موظف انتهى عمله', job_title='إداري', salary=5000,
+            termination_reason=Employee.TERMINATION_RESIGNATION,
+            termination_date=date(2026, 7, 31),
+        )
         response = self.client.get(reverse('accounts_home'), {'month': '2026-08'})
         payroll_names = [row['employee'].name for row in response.context['summary']['payroll_rows']]
         self.assertIn(employee.name, payroll_names)
         self.assertNotIn(shareholder.name, payroll_names)
         self.assertNotIn(zero_salary_employee.name, payroll_names)
+        self.assertNotIn(terminated_employee.name, payroll_names)
         self.assertEqual(response.context['summary']['payroll_total'], 7000)
         self.assertContains(response, 'مرتبات الموظفين والبونص')
         self.assertContains(response, 'class="payroll-employee-row-menu"')

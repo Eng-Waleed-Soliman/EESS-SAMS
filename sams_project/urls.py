@@ -71,6 +71,7 @@ urlpatterns = [
     path('employees/', views.employee_list, name='employee_list'),
     path('employees/add/', views.employee_create, name='employee_create'),
     path('employees/<int:pk>/edit/', views.employee_update, name='employee_update'),
+    path('employees/<int:pk>/terminate/', views.employee_terminate, name='employee_terminate'),
     path('employees/<int:pk>/delete/', views.employee_delete, name='employee_delete'),
 
     path('general-expenses/', views.general_expenses_home, name='general_expenses_home'),

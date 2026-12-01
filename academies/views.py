@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from datetime import date, timedelta
 from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
-from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, FoundingExpenseForm, ExpenseCategoryForm, AllocatedAmountCategoryForm, AllocatedAmountTransactionForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
+from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, EmployeeTerminationForm, FoundingExpenseForm, ExpenseCategoryForm, AllocatedAmountCategoryForm, AllocatedAmountTransactionForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
 from .constants import OPERATION_SCREEN_PLACES, TIME_INDEX, SLOT_LABELS, WEEKDAY_AR, PERIOD_CHOICES, PERIOD_SLOT_RANGES, TIME_CHOICES
 from .models import AcademyPlayerMonthlySubscription
 from .models import FacilityGalleryImage
@@ -2410,6 +2410,21 @@ def employee_update(request, pk):
         return redirect('employee_list')
     return render(request, 'academies/simple_form.html', {'form': form, 'title': 'تعديل موظف', 'back_url': 'employee_list'})
 
+
+@login_required
+def employee_terminate(request, pk):
+    employee = get_object_or_404(Employee, pk=pk)
+    form = EmployeeTerminationForm(request.POST or None, instance=employee)
+    if form.is_valid():
+        form.save()
+        messages.success(request, f'تم تسجيل إنهاء عمل الموظف {employee.name}.')
+        return redirect('employee_list')
+    return render(request, 'academies/employee_termination_form.html', {
+        'form': form,
+        'employee': employee,
+    })
+
+
 @login_required
 def employee_delete(request, pk):
     employee = get_object_or_404(Employee, pk=pk)
@@ -4692,7 +4707,9 @@ def _month_financial_summary(year, month, start, end, branch=None):
     # The payroll screen and its totals contain only employees who have an
     # actual base salary.  Zero-salary employee records remain available in
     # the employees module, but do not create empty payroll rows.
-    employee_qs = Employee.objects.filter(salary__gt=0)
+    employee_qs = Employee.objects.filter(salary__gt=0).filter(
+        Q(termination_date__isnull=True) | Q(termination_date__gte=start)
+    )
     if branch is not None:
         checkout_qs = checkout_qs.filter(booking__branch=branch)
         sale_qs = sale_qs.filter(item__branch=branch)

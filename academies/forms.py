@@ -1974,6 +1974,23 @@ class EmployeeForm(forms.ModelForm):
         return cleaned
 
 
+class EmployeeTerminationForm(forms.ModelForm):
+    class Meta:
+        model = Employee
+        fields = ['termination_reason', 'termination_date', 'termination_notes']
+        widgets = {
+            'termination_reason': forms.Select(attrs={'class': 'form-select', 'id': 'id_termination_reason'}),
+            'termination_date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
+            'termination_notes': forms.Textarea(attrs={'rows': 4, 'class': 'form-control'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['termination_reason'].required = True
+        self.fields['termination_date'].required = True
+        self.fields['termination_reason'].choices = [('', 'اختر سبب إنهاء العمل')] + list(Employee.TERMINATION_REASON_CHOICES)
+
+
 
 class JobTitleForm(forms.ModelForm):
     class Meta:

@@ -1,8 +1,15 @@
 {% extends 'academies/base.html' %}
 {% block content %}
 <div class="d-flex justify-content-between mb-3">
-  <h3>المساهمين</h3>
+  <h3>إدارة الشركة</h3>
   <a class="btn btn-primary" href="{% url 'shareholder_create' %}">إضافة مساهم</a>
+</div>
+<div class="card p-3 mb-3 company-section-filter">
+  <label class="form-label fw-bold" for="companySectionSelect">اختيار القسم</label>
+  <select id="companySectionSelect" class="form-select" onchange="if(this.value) window.location.href=this.value">
+    <option value="{% url 'employee_list' %}">الموظفين</option>
+    <option value="{% url 'shareholder_list' %}" selected>المساهمين</option>
+  </select>
 </div>
 <form class="mb-3">
   <input type="hidden" name="profit_scope" value="{{ profit_scope }}">
@@ -55,6 +62,7 @@
   </table></div>
 </section>
 <style>
+.company-section-filter{max-width:520px}
 .shareholder-profit-table-wrap,.shareholder-profit-table{overflow:visible!important}.shareholder-withdrawal-actions-cell{width:92px;overflow:visible!important}.shareholder-withdrawal-menu{position:relative;display:inline-block;z-index:1}.shareholder-withdrawal-menu[open]{z-index:80}.shareholder-withdrawal-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.shareholder-withdrawal-menu summary::-webkit-details-marker{display:none}.shareholder-withdrawal-menu[open] summary,.shareholder-withdrawal-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.shareholder-withdrawal-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:230px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:8px;z-index:90}.shareholder-withdrawal-menu.drop-up .shareholder-withdrawal-dropdown{top:auto;bottom:47px}.shareholder-withdrawal-record{display:grid;gap:6px;padding:7px;border:1px solid #e2e8f0;border-radius:9px}.shareholder-withdrawal-record small{font-weight:800}.shareholder-withdrawal-record>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}.shareholder-withdrawal-record a{padding:7px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800}.shareholder-withdrawal-record .shareholder-withdrawal-delete{border-color:#fecaca;background:#fff1f2;color:#991b1b}
 @media(max-width:768px){.shareholder-profit-table-wrap{overflow-x:auto!important}.shareholder-profit-table{min-width:850px}}
 </style>

@@ -1412,6 +1412,15 @@ class BonusTier(models.Model):
 
 
 class Employee(models.Model):
+    TERMINATION_RESIGNATION = 'resignation'
+    TERMINATION_DISMISSAL = 'dismissal'
+    TERMINATION_DEATH = 'death'
+    TERMINATION_REASON_CHOICES = [
+        (TERMINATION_RESIGNATION, 'استقالة'),
+        (TERMINATION_DISMISSAL, 'إقالة'),
+        (TERMINATION_DEATH, 'وفاة'),
+    ]
+
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='employees', verbose_name='الفرع')
     name = models.CharField(max_length=200, verbose_name='اسم الموظف')
     national_id = models.CharField(max_length=50, blank=True, verbose_name='الرقم القومي')
@@ -1422,6 +1431,9 @@ class Employee(models.Model):
     hire_date = models.DateField(null=True, blank=True, verbose_name='تاريخ التعيين')
     address = models.TextField(blank=True, verbose_name='العنوان')
     notes = models.TextField(blank=True, verbose_name='ملاحظات')
+    termination_reason = models.CharField(max_length=20, choices=TERMINATION_REASON_CHOICES, blank=True, verbose_name='سبب إنهاء العمل')
+    termination_date = models.DateField(null=True, blank=True, verbose_name='تاريخ إنهاء العمل')
+    termination_notes = models.TextField(blank=True, verbose_name='ملاحظات إنهاء العمل')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1431,6 +1443,10 @@ class Employee(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_terminated(self):
+        return bool(self.termination_reason and self.termination_date)
 
 
 
