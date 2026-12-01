@@ -121,20 +121,36 @@
       {% empty %}<tr><td colspan="10">لا توجد بيانات موظفين</td></tr>{% endfor %}
     </tbody>
   </table></div>
+  <div class="payroll-total-card">
+    <span>إجمالي المرتبات</span>
+    <strong>{{ summary.payroll_total }}</strong>
+  </div>
 </div>
 {% endif %}
 </section>
 <footer class="accounts-print-footer">
-  <div class="accounts-signature">
+  <div class="accounts-signature default-accounts-signature">
     <div id="accountsSignatureTitle" class="signature-title">{{ signature_title }}</div>
     <div id="accountsSignatureName" class="signature-name">{{ signature_name|default:'-' }}</div>
     <div class="signature-placeholder">التوقيع: ....................................</div>
+  </div>
+  <div class="payroll-signatures">
+    <div class="accounts-signature">
+      <div class="signature-title">{{ payroll_signatories.sports_manager.title }}</div>
+      <div class="signature-name">{{ payroll_signatories.sports_manager.name|default:'-' }}</div>
+      <div class="signature-placeholder">التوقيع: ....................................</div>
+    </div>
+    <div class="accounts-signature">
+      <div class="signature-title">{{ payroll_signatories.operations_manager.title }}</div>
+      <div class="signature-name">{{ payroll_signatories.operations_manager.name|default:'-' }}</div>
+      <div class="signature-placeholder">التوقيع: ....................................</div>
+    </div>
   </div>
   <div>تاريخ الطباعة: {{ print_date|date:'d/m/Y' }}</div>
 </footer>
 {{ employee_names_by_title|json_script:"accountsEmployeeNames" }}
 <style>
-.accounts-print-header,.accounts-print-footer{display:none}
+.accounts-print-header,.accounts-print-footer{display:none}.payroll-signatures{display:none}
 .accounts-signature{width:280px;text-align:center;direction:rtl}
 .accounts-signature .signature-title,.accounts-signature .signature-name{display:block;width:100%;font-weight:800;text-align:center;white-space:nowrap}
 .accounts-signature .signature-name{margin-top:5px}
@@ -152,6 +168,7 @@
 .payroll-row{cursor:pointer}
 .payroll-row:hover{--bs-table-accent-bg:#e0f2fe}
 .payroll-export-only{display:none}
+.payroll-total-card{margin-top:14px;padding:14px 18px;border:1px solid #7dd3fc;border-radius:12px;background:#f0f9ff;display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:20px;font-weight:900}.payroll-total-card strong{font-size:25px;color:#075985}
 .payroll-table-wrap,.payroll-table{overflow:visible!important}.payroll-employee-actions-cell{width:90px;overflow:visible!important}.payroll-employee-row-menu{position:relative;display:inline-block;z-index:1}.payroll-employee-row-menu[open]{z-index:80}.payroll-employee-row-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.payroll-employee-row-menu summary::-webkit-details-marker{display:none}.payroll-employee-row-menu[open] summary,.payroll-employee-row-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.payroll-employee-row-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:170px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:7px;z-index:90}.payroll-employee-row-menu.drop-up .payroll-employee-row-dropdown{top:auto;bottom:47px}.payroll-employee-row-dropdown a{padding:8px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800}.payroll-employee-row-dropdown .payroll-employee-terminate-action{border-color:#fdba74;background:#fff7ed;color:#9a3412}.payroll-employee-row-dropdown .payroll-employee-delete-action{border-color:#fecaca;background:#fff1f2;color:#991b1b}
 @media(max-width:576px){.payroll-actions-dropdown{width:min(220px,78vw)}}
 @media print{
@@ -177,6 +194,11 @@
   body.payroll-print-mode .payroll-table thead{display:table-header-group}
   body.payroll-print-mode .payroll-export-only{display:table-cell!important}
   body.payroll-print-mode .payroll-table tr{break-inside:avoid;page-break-inside:avoid}
+  body.payroll-print-mode .payroll-total-card{display:flex!important;margin-top:10px;padding:8px 12px;font-size:14px;break-inside:avoid}
+  body.payroll-print-mode .payroll-total-card strong{font-size:16px}
+  body.payroll-print-mode .default-accounts-signature{display:none!important}
+  body.payroll-print-mode .payroll-signatures{display:flex!important;direction:rtl;gap:35px;align-items:flex-end}
+  body.payroll-print-mode .payroll-signatures .accounts-signature{width:190px}
 }
 </style>
 <script>

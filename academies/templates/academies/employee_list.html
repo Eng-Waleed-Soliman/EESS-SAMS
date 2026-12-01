@@ -5,19 +5,33 @@
   <a class="btn btn-primary" href="{% url 'employee_create' %}">إضافة موظف</a>
 </div>
 <div class="card p-3 mb-3 company-section-filter">
-  <label class="form-label fw-bold" for="companySectionSelect">اختيار القسم</label>
-  <select id="companySectionSelect" class="form-select" onchange="if(this.value) window.location.href=this.value">
-    <option value="{% url 'employee_list' %}" selected>الموظفين</option>
-    <option value="{% url 'shareholder_list' %}">المساهمين</option>
-  </select>
+  <div class="company-section-controls">
+    <div class="company-section-select">
+      <label class="form-label fw-bold" for="companySectionSelect">اختيار القسم</label>
+      <select id="companySectionSelect" class="form-select" onchange="if(this.value) window.location.href=this.value">
+        <option value="{% url 'employee_list' %}" selected>الموظفين</option>
+        <option value="{% url 'shareholder_list' %}">المساهمين</option>
+      </select>
+    </div>
+    {% if employee_view == 'former' %}
+    <a class="btn" href="{% url 'employee_list' %}">الموظفون الحاليون</a>
+    {% else %}
+    <a class="btn" href="{% url 'employee_list' %}?view=former">الموظفون القدامى</a>
+    {% endif %}
+  </div>
 </div>
-<form class="mb-3"><input class="form-control search-box w-half" name="q" value="{{ q }}" placeholder="بحث باسم الموظف أو الوظيفة أو الهاتف أو الرقم القومي"></form>
+<form class="mb-3">{% if employee_view == 'former' %}<input type="hidden" name="view" value="former">{% endif %}<input class="form-control search-box w-half" name="q" value="{{ q }}" placeholder="بحث باسم الموظف أو الوظيفة أو الهاتف أو الرقم القومي"></form>
+{% if employee_view == 'former' %}<h4 class="mb-3">الموظفون القدامى</h4>{% endif %}
 <div class="card p-3"><div class="table-responsive employee-table-responsive"><table class="table table-hover align-middle employee-list-table">
+{% if employee_view == 'former' %}
+<tr><th>الاسم</th><th>الوظيفة</th><th>الهاتف</th><th>الرقم القومي</th><th>سبب إنهاء العمل</th><th>تاريخ إنهاء العمل</th><th>ملاحظات</th><th></th></tr>
+{% else %}
 <tr><th>الاسم</th><th>الوظيفة</th><th>الهاتف</th><th>الرقم القومي</th><th>الراتب</th><th>الحالة</th><th></th></tr>
+{% endif %}
 {% for e in employees %}
 <tr>
-  <td>{{ e.name }}</td><td>{{ e.job_title }}</td><td>{{ e.phone }}</td><td>{{ e.national_id }}</td><td>{{ e.salary }}</td>
-  <td>{% if e.is_terminated %}<span class="badge text-bg-secondary">انتهى العمل — {{ e.get_termination_reason_display }} {{ e.termination_date|date:'d/m/Y' }}</span>{% else %}<span class="badge text-bg-success">على رأس العمل</span>{% endif %}</td>
+  <td>{{ e.name }}</td><td>{{ e.job_title }}</td><td>{{ e.phone }}</td><td>{{ e.national_id }}</td>
+  {% if employee_view == 'former' %}<td>{{ e.get_termination_reason_display }}</td><td>{{ e.termination_date|date:'d/m/Y' }}</td><td>{{ e.termination_notes|default:'-' }}</td>{% else %}<td>{{ e.salary }}</td><td><span class="badge text-bg-success">على رأس العمل</span></td>{% endif %}
   <td class="employee-actions-cell">
     <details class="employee-row-menu">
       <summary aria-label="فتح إجراءات الموظف {{ e.name }}" title="إجراءات الموظف"><span aria-hidden="true">⚙️</span></summary>
@@ -29,10 +43,10 @@
     </details>
   </td>
 </tr>
-{% empty %}<tr><td colspan="7">لا توجد بيانات</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="8">لا توجد بيانات</td></tr>{% endfor %}
 </table></div></div>
 <style>
-.company-section-filter{max-width:520px}.employee-table-responsive,.employee-list-table{overflow:visible!important}.employee-actions-cell{width:94px;text-align:center;overflow:visible!important}
+.company-section-filter{max-width:760px}.company-section-controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.company-section-select{flex:1 1 330px}.employee-table-responsive,.employee-list-table{overflow:visible!important}.employee-actions-cell{width:94px;text-align:center;overflow:visible!important}
 .employee-row-menu{position:relative;display:inline-block;z-index:1}.employee-row-menu[open]{z-index:80}.employee-row-menu summary{list-style:none;width:56px;height:42px;border:1px solid #7dd3fc;border-radius:11px;background:#e0f7ff;color:#075985;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:21px;box-shadow:0 5px 14px rgba(14,116,144,.12);transition:background .15s ease,border-color .15s ease,color .15s ease,transform .15s ease}.employee-row-menu summary::-webkit-details-marker{display:none}.employee-row-menu summary:hover,.employee-row-menu[open] summary{background:#2563eb;border-color:#2563eb;color:#fff;transform:translateY(-1px)}
 .employee-row-dropdown{position:absolute;top:49px;left:50%;transform:translateX(-50%);width:180px;padding:9px;border:1px solid #bae6fd;border-radius:13px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:7px;text-align:center;z-index:90}.employee-row-menu.drop-up .employee-row-dropdown{top:auto;bottom:49px}.employee-row-dropdown a{min-height:40px;padding:8px 11px;border:1px solid #7dd3fc;border-radius:9px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800;display:flex;align-items:center;justify-content:center}.employee-row-dropdown a:hover{background:#2563eb;border-color:#2563eb;color:#fff}.employee-row-dropdown .employee-terminate-action{border-color:#fdba74;background:#fff7ed;color:#9a3412}.employee-row-dropdown .employee-terminate-action:hover{background:#f97316;border-color:#f97316;color:#fff}.employee-row-dropdown .employee-delete-action{border-color:#fecaca;background:#fff1f2;color:#991b1b}.employee-row-dropdown .employee-delete-action:hover{background:#dc2626;border-color:#dc2626;color:#fff}
 @media(max-width:768px){.employee-table-responsive{overflow-x:auto!important}.employee-list-table{min-width:850px}}

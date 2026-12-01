@@ -2378,7 +2378,14 @@ def shareholder_delete(request, pk):
 @login_required
 def employee_list(request):
     q = request.GET.get('q', '').strip()
+    employee_view = request.GET.get('view', 'current').strip()
+    if employee_view not in {'current', 'former'}:
+        employee_view = 'current'
     employees = Employee.objects.all()
+    if employee_view == 'former':
+        employees = employees.filter(termination_date__isnull=False)
+    else:
+        employees = employees.filter(termination_date__isnull=True)
     active_branch, all_branches = selected_branch(request)
     if not all_branches:
         employees = employees.filter(branch=active_branch)
@@ -2387,7 +2394,11 @@ def employee_list(request):
             Q(name__icontains=q) | Q(phone__icontains=q) |
             Q(national_id__icontains=q) | Q(job_title__icontains=q)
         )
-    return render(request, 'academies/employee_list.html', {'employees': employees, 'q': q})
+    return render(request, 'academies/employee_list.html', {
+        'employees': employees,
+        'q': q,
+        'employee_view': employee_view,
+    })
 
 @login_required
 def employee_create(request):
@@ -6834,6 +6845,9 @@ def accounts_home(request):
     )
     employee_names_by_title = _voucher_aligned_employee_names_by_title()
     signature_names = employee_names_by_title.get(signature_title, [])
+    payroll_signatories = _financial_voucher_signatories(
+        None if all_branches else active_branch
+    )
     return render(request, 'academies/accounts_home.html', {
         'month_value': month_value,
         'summary': summary,
@@ -6855,6 +6869,7 @@ def accounts_home(request):
         'signature_title': signature_title,
         'signature_name': signature_names[0] if signature_names else '',
         'employee_names_by_title': employee_names_by_title,
+        'payroll_signatories': payroll_signatories,
         **_request_signature_context(request, signature_titles),
         'print_date': date.today(),
         'active_branch': active_branch,

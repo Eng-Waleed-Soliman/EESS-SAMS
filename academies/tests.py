@@ -168,6 +168,15 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(employee.termination_notes, 'تم تسليم العهدة.')
         self.assertTrue(employee.is_terminated)
 
+        current_employees = self.client.get(reverse('employee_list'))
+        self.assertNotContains(current_employees, employee.name)
+        former_employees = self.client.get(reverse('employee_list'), {'view': 'former'})
+        self.assertContains(former_employees, employee.name)
+        self.assertContains(former_employees, 'استقالة')
+        self.assertContains(former_employees, '01/12/2026')
+        self.assertContains(former_employees, 'تم تسليم العهدة.')
+        self.assertContains(former_employees, 'الموظفون الحاليون')
+
     def test_create_independent_user_with_selected_permissions_and_login(self):
         self.user.is_superuser = True
         self.user.save(update_fields=['is_superuser'])
@@ -3539,6 +3548,10 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'class="payroll-employee-row-menu"')
         self.assertContains(response, f'فتح إجراءات الموظف {employee.name}')
         self.assertContains(response, reverse('employee_update', args=[employee.pk]))
+        self.assertContains(response, 'إجمالي المرتبات')
+        self.assertContains(response, 'class="payroll-signatures"')
+        self.assertContains(response, 'مدير النشاط الرياضي')
+        self.assertContains(response, 'مدير التشغيل')
         self.assertContains(response, reverse('employee_delete', args=[employee.pk]))
         self.assertNotContains(response, 'هذا الجزء خاص بالموظفين المسجلين فقط')
         self.assertNotContains(response, 'صافي المرتب = الأساسي + البونص + المكافآت − الخصومات − السلف')
