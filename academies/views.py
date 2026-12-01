@@ -2200,12 +2200,19 @@ def shareholder_list(request):
         last_period_year, last_period_month,
         monthrange(last_period_year, last_period_month)[1],
     )
-    withdrawn_by_shareholder = {
-        row['shareholder_id']: row['total'] or Decimal('0')
-        for row in ShareholderProfitWithdrawal.objects.filter(
+    period_withdrawals = list(
+        ShareholderProfitWithdrawal.objects.filter(
             withdrawal_date__range=(withdrawal_start, withdrawal_end)
-        ).values('shareholder_id').annotate(total=Sum('amount'))
-    }
+        ).select_related('shareholder').order_by('-withdrawal_date', '-created_at')
+    )
+    withdrawals_by_shareholder = {}
+    withdrawn_by_shareholder = {}
+    for withdrawal in period_withdrawals:
+        withdrawals_by_shareholder.setdefault(withdrawal.shareholder_id, []).append(withdrawal)
+        withdrawn_by_shareholder[withdrawal.shareholder_id] = (
+            withdrawn_by_shareholder.get(withdrawal.shareholder_id, Decimal('0'))
+            + withdrawal.amount
+        )
     shareholder_profit_rows = []
     for shareholder in Shareholder.objects.all():
         gross_profit_share = int(
@@ -2216,6 +2223,7 @@ def shareholder_list(request):
             'shareholder': shareholder,
             'gross_profit_share': gross_profit_share,
             'withdrawn_amount': withdrawn_amount,
+            'withdrawals': withdrawals_by_shareholder.get(shareholder.pk, []),
             'profit_share': Decimal(gross_profit_share) - withdrawn_amount,
         })
     return render(request, 'academies/shareholder_list.html', {
@@ -2235,22 +2243,30 @@ def shareholder_list(request):
 
 @login_required
 def shareholder_profit_withdrawal_create(request):
-    profile = _ensure_user_profile(request.user)
+    return _shareholder_profit_withdrawal_form(request)
+
+
+def _can_manage_shareholder_profit_withdrawals(user):
+    profile = _ensure_user_profile(user)
     saved_buttons = (profile.button_permissions or {}).get('shareholders')
-    allowed = bool(
-        request.user.is_superuser or request.user.is_staff or (
+    return bool(
+        user.is_superuser or user.is_staff or (
             profile.can_shareholders and (
                 not saved_buttons or 'صرف مبلغ من نصيب مساهم' in saved_buttons
             )
         )
     )
-    if not allowed:
+
+
+def _shareholder_profit_withdrawal_form(request, withdrawal=None):
+    if not _can_manage_shareholder_profit_withdrawals(request.user):
         messages.error(request, 'ليس لديك صلاحية صرف مبلغ من نصيب مساهم.')
         return redirect('shareholder_list')
 
     form = ShareholderProfitWithdrawalForm(
         request.POST or None,
-        initial={'withdrawal_date': timezone.localdate()},
+        instance=withdrawal,
+        initial={} if withdrawal else {'withdrawal_date': timezone.localdate()},
     )
     if form.is_valid():
         amount = form.cleaned_data['amount']
@@ -2272,7 +2288,10 @@ def shareholder_profit_withdrawal_create(request):
             already_withdrawn = ShareholderProfitWithdrawal.objects.filter(
                 shareholder=shareholder,
                 withdrawal_date__range=(period_start, period_end),
-            ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+            )
+            if withdrawal is not None:
+                already_withdrawn = already_withdrawn.exclude(pk=withdrawal.pk)
+            already_withdrawn = already_withdrawn.aggregate(total=Sum('amount'))['total'] or Decimal('0')
             available = gross_share - already_withdrawn
             if amount > available:
                 form.add_error(
@@ -2284,7 +2303,12 @@ def shareholder_profit_withdrawal_create(request):
                 withdrawal.shareholder = shareholder
                 withdrawal.created_by = request.user
                 withdrawal.save()
-                messages.success(request, 'تم حفظ الصرف وخصم المبلغ من نصيب المساهم في صافي الربح.')
+                messages.success(
+                    request,
+                    'تم تعديل المبلغ المصروف وإعادة احتساب نصيب المساهم.'
+                    if withdrawal else
+                    'تم حفظ الصرف وخصم المبلغ من نصيب المساهم في صافي الربح.'
+                )
                 query = urlencode({
                     'profit_scope': 'month',
                     'profit_year': withdrawal_date.year,
@@ -2293,6 +2317,37 @@ def shareholder_profit_withdrawal_create(request):
                 return redirect(f'{reverse("shareholder_list")}?{query}')
     return render(request, 'academies/shareholder_profit_withdrawal_form.html', {
         'form': form,
+        'title': 'تعديل مبلغ مصروف من نصيب مساهم' if withdrawal else 'صرف مبلغ من نصيب مساهم',
+        'back_url_path': reverse('shareholder_list'),
+    })
+
+
+@login_required
+def shareholder_profit_withdrawal_update(request, pk):
+    withdrawal = get_object_or_404(ShareholderProfitWithdrawal, pk=pk)
+    return _shareholder_profit_withdrawal_form(request, withdrawal)
+
+
+@login_required
+def shareholder_profit_withdrawal_delete(request, pk):
+    if not _can_manage_shareholder_profit_withdrawals(request.user):
+        messages.error(request, 'ليس لديك صلاحية حذف مبلغ مصروف من نصيب مساهم.')
+        return redirect('shareholder_list')
+    withdrawal = get_object_or_404(ShareholderProfitWithdrawal, pk=pk)
+    query = urlencode({
+        'profit_scope': 'month',
+        'profit_year': withdrawal.withdrawal_date.year,
+        'profit_month': withdrawal.withdrawal_date.month,
+    })
+    back_url_path = f'{reverse("shareholder_list")}?{query}'
+    if request.method == 'POST':
+        withdrawal.delete()
+        messages.success(request, 'تم حذف المبلغ المصروف وإعادة احتساب نصيب المساهم.')
+        return redirect(back_url_path)
+    return render(request, 'academies/simple_confirm_delete.html', {
+        'object': withdrawal,
+        'title': 'حذف مبلغ مصروف من نصيب مساهم',
+        'back_url_path': back_url_path,
     })
 
 @login_required

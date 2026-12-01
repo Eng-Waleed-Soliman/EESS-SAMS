@@ -3464,6 +3464,10 @@ class ApplicationFlowsTests(TestCase):
         self.assertNotIn(zero_salary_employee.name, payroll_names)
         self.assertEqual(response.context['summary']['payroll_total'], 7000)
         self.assertContains(response, 'مرتبات الموظفين والبونص')
+        self.assertContains(response, 'class="payroll-employee-row-menu"')
+        self.assertContains(response, f'فتح إجراءات الموظف {employee.name}')
+        self.assertContains(response, reverse('employee_update', args=[employee.pk]))
+        self.assertContains(response, reverse('employee_delete', args=[employee.pk]))
         self.assertNotContains(response, 'هذا الجزء خاص بالموظفين المسجلين فقط')
         self.assertNotContains(response, 'صافي المرتب = الأساسي + البونص + المكافآت − الخصومات − السلف')
 
@@ -3534,9 +3538,41 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(rejected, 'المبلغ يتجاوز النصيب المتاح للمساهم')
         self.assertEqual(updated.context['shareholder_profit_rows'][0]['withdrawn_amount'], Decimal('250'))
         self.assertEqual(updated.context['shareholder_profit_rows'][0]['profit_share'], Decimal('750'))
+        withdrawal = ShareholderProfitWithdrawal.objects.get()
+        self.assertContains(updated, 'تاريخ الصرف')
+        self.assertContains(updated, '15/07/2026')
+        self.assertContains(updated, 'class="shareholder-withdrawal-menu"')
+        self.assertContains(updated, reverse('shareholder_profit_withdrawal_update', args=[withdrawal.pk]))
+        self.assertContains(updated, reverse('shareholder_profit_withdrawal_delete', args=[withdrawal.pk]))
 
         accounts_response = self.client.get(reverse('accounts_home'), {'month': '2026-07'})
         self.assertNotContains(accounts_response, 'توزيع الأرباح على المساهمين')
+
+        with patch('academies.views._month_financial_summary', return_value={'net_profit': 10000}):
+            edited = self.client.post(
+                reverse('shareholder_profit_withdrawal_update', args=[withdrawal.pk]),
+                {
+                    'shareholder': shareholder.pk,
+                    'amount': '200',
+                    'withdrawal_date': '2026-07-18',
+                },
+            )
+        self.assertRedirects(
+            edited,
+            reverse('shareholder_list') + '?profit_scope=month&profit_year=2026&profit_month=7',
+        )
+        withdrawal.refresh_from_db()
+        self.assertEqual(withdrawal.amount, Decimal('200'))
+        self.assertEqual(withdrawal.withdrawal_date, date(2026, 7, 18))
+
+        delete_url = reverse('shareholder_profit_withdrawal_delete', args=[withdrawal.pk])
+        self.assertContains(self.client.get(delete_url), 'حذف مبلغ مصروف من نصيب مساهم')
+        deleted = self.client.post(delete_url)
+        self.assertRedirects(
+            deleted,
+            reverse('shareholder_list') + '?profit_scope=month&profit_year=2026&profit_month=7',
+        )
+        self.assertFalse(ShareholderProfitWithdrawal.objects.filter(pk=withdrawal.pk).exists())
 
     def test_accounts_distributable_profit_matches_monthly_income_net_total(self):
         profile, _ = UserPermission.objects.get_or_create(user=self.user)

@@ -105,7 +105,7 @@
     {% endif %}
   </div>
   <div class="table-responsive payroll-table-wrap"><table class="table table-striped text-center payroll-table">
-    <thead><tr><th>الموظف</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>البونص</th><th class="payroll-export-only">إجمالي المرتب</th><th>المكافآت</th><th>الخصومات</th><th>السلف</th><th>صافي المرتب</th></tr></thead>
+    <thead><tr><th>الموظف</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>البونص</th><th class="payroll-export-only">إجمالي المرتب</th><th>المكافآت</th><th>الخصومات</th><th>السلف</th><th>صافي المرتب</th><th class="no-print">الإجراء</th></tr></thead>
     <tbody>
       {% for row in summary.payroll_rows %}
       <tr class="payroll-row" data-receipt-url="{% url 'payroll_receipt' row.employee.pk %}?month={{ month_value }}{% if active_branch_is_all %}&amp;branch_id=all{% elif active_branch %}&amp;branch_id={{ active_branch.pk }}{% endif %}" title="دبل كليك لفتح إقرار استلام المرتب">
@@ -116,8 +116,9 @@
         <td class="payroll-export-only">{{ row.gross_total }}</td>
         <td>{{ row.reward }}</td><td>{{ row.deduction }}</td><td>{{ row.advance }}</td>
         <td class="{% if row.total < 0 %}text-danger{% endif %}">{{ row.total }}</td>
+        <td class="payroll-employee-actions-cell no-print"><details class="payroll-employee-row-menu"><summary aria-label="فتح إجراءات الموظف {{ row.employee.name }}" title="إجراءات الموظف"><span aria-hidden="true">⚙️</span></summary><div class="payroll-employee-row-dropdown"><a href="{% url 'employee_update' row.employee.pk %}">تعديل</a><a class="payroll-employee-delete-action" href="{% url 'employee_delete' row.employee.pk %}">حذف</a></div></details></td>
       </tr>
-      {% empty %}<tr><td colspan="9">لا توجد بيانات موظفين</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="10">لا توجد بيانات موظفين</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>
@@ -151,6 +152,7 @@
 .payroll-row{cursor:pointer}
 .payroll-row:hover{--bs-table-accent-bg:#e0f2fe}
 .payroll-export-only{display:none}
+.payroll-table-wrap,.payroll-table{overflow:visible!important}.payroll-employee-actions-cell{width:90px;overflow:visible!important}.payroll-employee-row-menu{position:relative;display:inline-block;z-index:1}.payroll-employee-row-menu[open]{z-index:80}.payroll-employee-row-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.payroll-employee-row-menu summary::-webkit-details-marker{display:none}.payroll-employee-row-menu[open] summary,.payroll-employee-row-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.payroll-employee-row-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:170px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:7px;z-index:90}.payroll-employee-row-menu.drop-up .payroll-employee-row-dropdown{top:auto;bottom:47px}.payroll-employee-row-dropdown a{padding:8px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800}.payroll-employee-row-dropdown .payroll-employee-delete-action{border-color:#fecaca;background:#fff1f2;color:#991b1b}
 @media(max-width:576px){.payroll-actions-dropdown{width:min(220px,78vw)}}
 @media print{
   @page{size:A4 portrait;margin:10mm}
@@ -198,10 +200,17 @@ function updateAccountsSignature(){
 }
 document.querySelectorAll('.payroll-row').forEach(function(row){
   row.addEventListener('dblclick',function(event){
-    if(event.target.closest('input,button,a')) return;
+    if(event.target.closest('input,button,a,details')) return;
     if(row.dataset.receiptUrl){window.open(row.dataset.receiptUrl,'_blank');}
   });
 });
+(() => {
+  const menus=Array.from(document.querySelectorAll('.payroll-employee-row-menu'));
+  const placeMenu=(menu)=>{menu.classList.remove('drop-up');const dropdown=menu.querySelector('.payroll-employee-row-dropdown');if(dropdown && dropdown.getBoundingClientRect().bottom>window.innerHeight-8){menu.classList.add('drop-up');}};
+  menus.forEach((menu)=>menu.addEventListener('toggle',()=>{if(menu.open){menus.forEach((other)=>{if(other!==menu)other.removeAttribute('open');});window.requestAnimationFrame(()=>placeMenu(menu));}else{menu.classList.remove('drop-up');}}));
+  document.addEventListener('click',(event)=>menus.forEach((menu)=>{if(!menu.contains(event.target))menu.removeAttribute('open');}));
+  document.addEventListener('keydown',(event)=>{if(event.key==='Escape')menus.forEach((menu)=>menu.removeAttribute('open'));});
+})();
 function printAccounts(asPdf){
   updateAccountsSignature();
   const oldTitle=document.title;

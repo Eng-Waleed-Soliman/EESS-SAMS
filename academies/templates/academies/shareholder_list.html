@@ -49,11 +49,15 @@
       </select>
     </div>
   </form>
-  <div class="table-responsive"><table class="table table-striped text-center mb-0">
-    <thead><tr><th>المساهم</th><th>النسبة</th><th>المبلغ المصروف</th><th>النصيب من صافي الربح</th></tr></thead>
-    <tbody>{% for row in shareholder_profit_rows %}<tr><td>{{ row.shareholder.name }}</td><td>{{ row.shareholder.share_percentage }}%</td><td>{{ row.withdrawn_amount|floatformat:"-2" }}</td><td>{{ row.profit_share|floatformat:"-2" }}</td></tr>{% empty %}<tr><td colspan="4">لا توجد بيانات مساهمين</td></tr>{% endfor %}</tbody>
+  <div class="table-responsive shareholder-profit-table-wrap"><table class="table table-striped text-center mb-0 shareholder-profit-table">
+    <thead><tr><th>المساهم</th><th>النسبة</th><th>المبلغ المصروف</th><th>تاريخ الصرف</th><th>النصيب من صافي الربح</th><th>الإجراء</th></tr></thead>
+    <tbody>{% for row in shareholder_profit_rows %}<tr><td>{{ row.shareholder.name }}</td><td>{{ row.shareholder.share_percentage }}%</td><td>{{ row.withdrawn_amount|floatformat:"-2" }}</td><td>{% for withdrawal in row.withdrawals %}<div>{{ withdrawal.withdrawal_date|date:'d/m/Y' }}</div>{% empty %}-{% endfor %}</td><td>{{ row.profit_share|floatformat:"-2" }}</td><td class="shareholder-withdrawal-actions-cell">{% if row.withdrawals and can_withdraw_shareholder_profit %}<details class="shareholder-withdrawal-menu"><summary aria-label="فتح إجراءات المبلغ المصروف للمساهم {{ row.shareholder.name }}" title="إجراءات المبلغ المصروف"><span aria-hidden="true">⚙️</span></summary><div class="shareholder-withdrawal-dropdown">{% for withdrawal in row.withdrawals %}<div class="shareholder-withdrawal-record"><small>{{ withdrawal.withdrawal_date|date:'d/m/Y' }} — {{ withdrawal.amount|floatformat:'-2' }}</small><div><a href="{% url 'shareholder_profit_withdrawal_update' withdrawal.pk %}">تعديل</a><a class="shareholder-withdrawal-delete" href="{% url 'shareholder_profit_withdrawal_delete' withdrawal.pk %}">حذف</a></div></div>{% endfor %}</div></details>{% else %}-{% endif %}</td></tr>{% empty %}<tr><td colspan="6">لا توجد بيانات مساهمين</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
+<style>
+.shareholder-profit-table-wrap,.shareholder-profit-table{overflow:visible!important}.shareholder-withdrawal-actions-cell{width:92px;overflow:visible!important}.shareholder-withdrawal-menu{position:relative;display:inline-block;z-index:1}.shareholder-withdrawal-menu[open]{z-index:80}.shareholder-withdrawal-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.shareholder-withdrawal-menu summary::-webkit-details-marker{display:none}.shareholder-withdrawal-menu[open] summary,.shareholder-withdrawal-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.shareholder-withdrawal-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:230px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:8px;z-index:90}.shareholder-withdrawal-menu.drop-up .shareholder-withdrawal-dropdown{top:auto;bottom:47px}.shareholder-withdrawal-record{display:grid;gap:6px;padding:7px;border:1px solid #e2e8f0;border-radius:9px}.shareholder-withdrawal-record small{font-weight:800}.shareholder-withdrawal-record>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}.shareholder-withdrawal-record a{padding:7px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800}.shareholder-withdrawal-record .shareholder-withdrawal-delete{border-color:#fecaca;background:#fff1f2;color:#991b1b}
+@media(max-width:768px){.shareholder-profit-table-wrap{overflow-x:auto!important}.shareholder-profit-table{min-width:850px}}
+</style>
 <script>
 function syncProfitFilter(){
   const scope=document.getElementById('profitScope').value;
@@ -61,5 +65,12 @@ function syncProfitFilter(){
   document.getElementById('profitMonthField').hidden=scope!=='month';
 }
 syncProfitFilter();
+(() => {
+  const menus=Array.from(document.querySelectorAll('.shareholder-withdrawal-menu'));
+  const placeMenu=(menu)=>{menu.classList.remove('drop-up');const dropdown=menu.querySelector('.shareholder-withdrawal-dropdown');if(dropdown && dropdown.getBoundingClientRect().bottom>window.innerHeight-8){menu.classList.add('drop-up');}};
+  menus.forEach((menu)=>menu.addEventListener('toggle',()=>{if(menu.open){menus.forEach((other)=>{if(other!==menu)other.removeAttribute('open');});window.requestAnimationFrame(()=>placeMenu(menu));}else{menu.classList.remove('drop-up');}}));
+  document.addEventListener('click',(event)=>menus.forEach((menu)=>{if(!menu.contains(event.target))menu.removeAttribute('open');}));
+  document.addEventListener('keydown',(event)=>{if(event.key==='Escape')menus.forEach((menu)=>menu.removeAttribute('open'));});
+})();
 </script>
 {% endblock %}
