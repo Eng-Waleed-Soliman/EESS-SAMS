@@ -3,6 +3,36 @@ from .middleware import is_cafeteria_specialist
 from .branching import TRAINING_YEAR_CHOICES, selected_branch, selected_training_year
 
 
+def active_sidebar_module(request):
+    """Return the sidebar module that owns the current management screen."""
+    path = (getattr(request, 'path', '') or '').lower()
+
+    module_prefixes = (
+        ('academy_rent', ('/academy-rent-payments/',)),
+        ('daily_booking', ('/daily-bookings/', '/daily-income/')),
+        ('operation', ('/operation/',)),
+        ('security', ('/security/',)),
+        ('company', ('/company-management/', '/shareholders/', '/employees/')),
+        ('accounts', (
+            '/accounts/',
+            '/general-expenses/',
+            '/founding-expenses/',
+            '/monthly-expenses/',
+            '/daily-expenses/',
+            '/operating-expenses/',
+        )),
+        ('cafeteria', ('/cafeteria/',)),
+        ('reports', ('/reports/',)),
+        ('settings', ('/settings/', '/users/')),
+        ('academies', ('/academies/', '/academy-access/')),
+        ('dashboard', ('/dashboard/',)),
+    )
+    for module, prefixes in module_prefixes:
+        if any(path.startswith(prefix) for prefix in prefixes):
+            return module
+    return ''
+
+
 def app_settings(request):
     try:
         branch, all_branches = selected_branch(request)
@@ -16,6 +46,7 @@ def app_settings(request):
             'main_screen_image_data',
         ).get_or_create(pk=1)
         return {
+            'active_sidebar_module': active_sidebar_module(request),
             'restricted_academy_profile': getattr(request, 'restricted_academy_profile', None),
             'security_guard_profile': getattr(request, 'security_guard_profile', None),
             'app_settings': settings_object,
@@ -34,6 +65,7 @@ def app_settings(request):
         }
     except Exception:
         return {
+            'active_sidebar_module': active_sidebar_module(request),
             'restricted_academy_profile': getattr(request, 'restricted_academy_profile', None),
             'security_guard_profile': getattr(request, 'security_guard_profile', None),
             'app_settings': None,

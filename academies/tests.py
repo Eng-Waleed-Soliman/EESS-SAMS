@@ -23,6 +23,7 @@ from .forms import (
     EESSUserUpdateForm, SportActivityMediaForm,
 )
 from .middleware import DatabaseRetryMiddleware
+from .context_processors import active_sidebar_module
 from .views import _academy_schedule_occurrences_for_date, _calculate_variable_income_by_facility
 from .models import (
     Academy,
@@ -75,6 +76,8 @@ class ApplicationFlowsTests(TestCase):
         self.client.force_login(self.user)
 
     def test_sidebar_modules_use_uniform_rounded_hover_cards(self):
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
         response = self.client.get(reverse('dashboard'))
 
         self.assertEqual(response.status_code, 200)
@@ -83,7 +86,32 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'border-radius:14px;background:#effaff')
         self.assertContains(response, '.sidebar-nav a:hover,.sidebar-nav a:focus-visible{')
         self.assertContains(response, 'background:linear-gradient(135deg,#e0f7ff 0%,#b9e9ff 52%,#dff8ff 100%)')
+        self.assertContains(response, '.sidebar-nav a.active-module,.sidebar-nav a.active-module:hover')
+        self.assertContains(response, 'background:linear-gradient(135deg,#fb923c 0%,#f97316 55%,#ea580c 100%)')
+        self.assertContains(response, 'class="active-module" aria-current="page" href="/dashboard/"')
         self.assertContains(response, 'transform:translateY(-2px) scale(1.01)')
+
+    def test_sidebar_active_module_covers_main_and_nested_screens(self):
+        factory = RequestFactory()
+        expected_modules = {
+            '/academies/8/edit/': 'academies',
+            '/daily-bookings/add/': 'daily_booking',
+            '/academy-rent-payments/3/entries/': 'academy_rent',
+            '/operation/card-action/': 'operation',
+            '/security/corrections/2/': 'security',
+            '/employees/5/edit/': 'company',
+            '/shareholders/profit-withdrawals/4/edit/': 'company',
+            '/accounts/financial-vouchers/9/edit/': 'accounts',
+            '/monthly-expenses/add/': 'accounts',
+            '/cafeteria/purchases/add/': 'cafeteria',
+            '/reports/': 'reports',
+            '/settings/expense-categories/add/': 'settings',
+            '/users/7/edit/': 'settings',
+        }
+
+        for path, expected_module in expected_modules.items():
+            with self.subTest(path=path):
+                self.assertEqual(active_sidebar_module(factory.get(path)), expected_module)
 
     def test_employee_rows_use_gear_action_dropdown(self):
         employee = Employee.objects.create(
