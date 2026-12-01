@@ -2711,9 +2711,17 @@ def _cafeteria_cash_balance(active_branch=None, all_branches=False):
         row.amount for row in categorized_expenses
         if row.category_id and _is_cafeteria_cash_expense_category(row.category.name)
     )
+    if all_branches:
+        cash_adjustment_total = Branch.objects.aggregate(
+            total=Sum('cafeteria_cash_adjustment')
+        )['total'] or 0
+    else:
+        cash_adjustment_total = (
+            active_branch.cafeteria_cash_adjustment if active_branch else 0
+        )
     return (
         sales_cash_total - purchase_cash_total - supplied_cash_total - voucher_supplied_cash_total
-        - operating_expense_total - categorized_expense_total
+        - operating_expense_total - categorized_expense_total + cash_adjustment_total
     )
 
 

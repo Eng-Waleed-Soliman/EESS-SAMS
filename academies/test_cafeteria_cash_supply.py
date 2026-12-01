@@ -81,6 +81,21 @@ class CafeteriaCashSupplyTests(TestCase):
         self.assertContains(response, 'مبلغ التوريد أكبر من الكاش المتاح')
         self.assertContains(response, '50')
 
+    def test_internal_cash_adjustment_changes_only_the_cash_balance(self):
+        self.branch.cafeteria_cash_adjustment = 423129
+        self.branch.save(update_fields=['cafeteria_cash_adjustment'])
+
+        inventory = self.client.get(reverse('cafe_inventory'), {'preset': 'today'})
+        self.assertEqual(inventory.context['cafeteria_cash'], 423179)
+
+        cafeteria_report = self.client.get(reverse('reports_home'), {
+            'report_type': 'cafeteria',
+            'month': date.today().strftime('%Y-%m'),
+        })
+        self.assertEqual(cafeteria_report.context['cafeteria_sales_total'], 100)
+        self.assertEqual(cafeteria_report.context['cafeteria_purchase_total'], 50)
+        self.assertEqual(cafeteria_report.context['cafeteria_supplied_total'], 0)
+
     def test_cafeteria_report_shows_supplied_total_for_selected_period(self):
         CafeteriaCashSupply.objects.create(
             branch=self.branch,
