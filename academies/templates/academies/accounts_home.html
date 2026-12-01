@@ -105,7 +105,7 @@
     {% endif %}
   </div>
   <div class="table-responsive payroll-table-wrap"><table class="table table-striped text-center payroll-table">
-    <thead><tr><th>الموظف</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>البونص</th><th class="payroll-export-only">إجمالي المرتب</th><th>المكافآت</th><th>الخصومات</th><th>السلف</th><th>صافي المرتب</th><th class="no-print">الإجراء</th></tr></thead>
+    <thead><tr><th>الموظف</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>البونص</th><th class="payroll-export-only">إجمالي المرتب</th><th class="payroll-detail-column">المكافآت</th><th class="payroll-detail-column">الخصومات</th><th class="payroll-detail-column">السلف</th><th>صافي المرتب</th><th class="no-print">الإجراء</th></tr></thead>
     <tbody>
       {% for row in summary.payroll_rows %}
       <tr class="payroll-row" data-receipt-url="{% url 'payroll_receipt' row.employee.pk %}?month={{ month_value }}{% if active_branch_is_all %}&amp;branch_id=all{% elif active_branch %}&amp;branch_id={{ active_branch.pk }}{% endif %}" title="دبل كليك لفتح إقرار استلام المرتب">
@@ -114,9 +114,9 @@
         <td>{{ row.salary }}</td>
         <td>{{ row.bonus }}</td>
         <td class="payroll-export-only">{{ row.gross_total }}</td>
-        <td>{{ row.reward }}</td><td>{{ row.deduction }}</td><td>{{ row.advance }}</td>
+        <td class="payroll-detail-column">{{ row.reward }}</td><td class="payroll-detail-column">{{ row.deduction }}</td><td class="payroll-detail-column">{{ row.advance }}</td>
         <td class="{% if row.total < 0 %}text-danger{% endif %}">{{ row.total }}</td>
-        <td class="payroll-employee-actions-cell no-print"><details class="payroll-employee-row-menu"><summary aria-label="فتح إجراءات الموظف {{ row.employee.name }}" title="إجراءات الموظف"><span aria-hidden="true">⚙️</span></summary><div class="payroll-employee-row-dropdown"><a href="{% url 'employee_update' row.employee.pk %}">تعديل</a><a class="payroll-employee-terminate-action" href="{% url 'employee_terminate' row.employee.pk %}">إنهاء عمل</a><a class="payroll-employee-delete-action" href="{% url 'employee_delete' row.employee.pk %}">حذف</a></div></details></td>
+        <td class="payroll-employee-actions-cell no-print"><details class="payroll-employee-row-menu"><summary aria-label="فتح إجراءات الموظف {{ row.employee.name }}" title="إجراءات الموظف"><span aria-hidden="true">⚙️</span></summary><div class="payroll-employee-row-dropdown"><button type="button" class="payroll-details-action" data-name="{{ row.employee.name }}" data-job="{{ row.employee.job_title }}" data-salary="{{ row.salary }}" data-bonus="{{ row.bonus }}" data-reward="{{ row.reward }}" data-deduction="{{ row.deduction }}" data-advance="{{ row.advance }}" data-total="{{ row.total }}">تفاصيل المرتب</button><a href="{% url 'employee_update' row.employee.pk %}">تعديل</a><a class="payroll-employee-terminate-action" href="{% url 'employee_terminate' row.employee.pk %}">إنهاء عمل</a><a class="payroll-employee-delete-action" href="{% url 'employee_delete' row.employee.pk %}">حذف</a></div></details></td>
       </tr>
       {% empty %}<tr><td colspan="10">لا توجد بيانات موظفين</td></tr>{% endfor %}
     </tbody>
@@ -124,6 +124,29 @@
   <div class="payroll-total-card">
     <span>إجمالي المرتبات</span>
     <strong>{{ summary.payroll_total }}</strong>
+  </div>
+</div>
+<div class="modal fade" id="payrollDetailsModal" tabindex="-1" aria-labelledby="payrollDetailsModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content payroll-details-modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="payrollDetailsModalTitle">تفاصيل المرتب</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+      </div>
+      <div class="modal-body">
+        <div class="payroll-details-grid">
+          <div><span>اسم الموظف</span><strong id="payrollDetailName">-</strong></div>
+          <div><span>الوظيفة</span><strong id="payrollDetailJob">-</strong></div>
+          <div><span>أساسي المرتب</span><strong id="payrollDetailSalary">0</strong></div>
+          <div><span>البونص</span><strong id="payrollDetailBonus">0</strong></div>
+          <div><span>المكافآت</span><strong id="payrollDetailReward">0</strong></div>
+          <div><span>الخصومات</span><strong id="payrollDetailDeduction">0</strong></div>
+          <div><span>السلف</span><strong id="payrollDetailAdvance">0</strong></div>
+          <div class="payroll-details-net"><span>صافي المرتب</span><strong id="payrollDetailTotal">0</strong></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn" data-bs-dismiss="modal">إغلاق</button></div>
+    </div>
   </div>
 </div>
 {% endif %}
@@ -167,10 +190,11 @@
 .payroll-actions-dropdown .btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #7dd3fc;background:#e0f7ff;color:#0f172a;font-weight:800}.payroll-actions-dropdown .btn:hover{background:#2563eb;border-color:#2563eb;color:#fff}
 .payroll-row{cursor:pointer}
 .payroll-row:hover{--bs-table-accent-bg:#e0f2fe}
-.payroll-export-only{display:none}
+.payroll-export-only,.payroll-detail-column{display:none}
 .payroll-total-card{margin-top:14px;padding:14px 18px;border:1px solid #7dd3fc;border-radius:12px;background:#f0f9ff;display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:20px;font-weight:900}.payroll-total-card strong{font-size:25px;color:#075985}
-.payroll-table-wrap,.payroll-table{overflow:visible!important}.payroll-employee-actions-cell{width:90px;overflow:visible!important}.payroll-employee-row-menu{position:relative;display:inline-block;z-index:1}.payroll-employee-row-menu[open]{z-index:80}.payroll-employee-row-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.payroll-employee-row-menu summary::-webkit-details-marker{display:none}.payroll-employee-row-menu[open] summary,.payroll-employee-row-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.payroll-employee-row-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:170px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:7px;z-index:90}.payroll-employee-row-menu.drop-up .payroll-employee-row-dropdown{top:auto;bottom:47px}.payroll-employee-row-dropdown a{padding:8px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800}.payroll-employee-row-dropdown .payroll-employee-terminate-action{border-color:#fdba74;background:#fff7ed;color:#9a3412}.payroll-employee-row-dropdown .payroll-employee-delete-action{border-color:#fecaca;background:#fff1f2;color:#991b1b}
-@media(max-width:576px){.payroll-actions-dropdown{width:min(220px,78vw)}}
+.payroll-table-wrap,.payroll-table{overflow:visible!important}.payroll-employee-actions-cell{width:90px;overflow:visible!important}.payroll-employee-row-menu{position:relative;display:inline-block;z-index:1}.payroll-employee-row-menu[open]{z-index:80}.payroll-employee-row-menu summary{list-style:none;width:54px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.payroll-employee-row-menu summary::-webkit-details-marker{display:none}.payroll-employee-row-menu[open] summary,.payroll-employee-row-menu summary:hover{background:#2563eb;border-color:#2563eb;color:#fff}.payroll-employee-row-dropdown{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:170px;padding:9px;border:1px solid #bae6fd;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.2);display:grid;gap:7px;z-index:90}.payroll-employee-row-menu.drop-up .payroll-employee-row-dropdown{top:auto;bottom:47px}.payroll-employee-row-dropdown a,.payroll-employee-row-dropdown button{min-height:40px;padding:8px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-weight:800;display:flex;align-items:center;justify-content:center}.payroll-employee-row-dropdown a:hover,.payroll-employee-row-dropdown button:hover{background:#2563eb;border-color:#2563eb;color:#fff}.payroll-employee-row-dropdown .payroll-employee-terminate-action{border-color:#fdba74;background:#fff7ed;color:#9a3412}.payroll-employee-row-dropdown .payroll-employee-delete-action{border-color:#fecaca;background:#fff1f2;color:#991b1b}
+.payroll-details-modal-content{border:0;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.25)}.payroll-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.payroll-details-grid>div{padding:13px;border:1px solid #bae6fd;border-radius:12px;background:#f0f9ff;display:grid;gap:5px}.payroll-details-grid span{font-weight:800;color:#475569}.payroll-details-grid strong{font-size:20px;color:#0f172a}.payroll-details-grid .payroll-details-net{grid-column:1/-1;background:#dcfce7;border-color:#86efac}.payroll-details-grid .payroll-details-net strong{font-size:25px;color:#166534}
+@media(max-width:576px){.payroll-actions-dropdown{width:min(220px,78vw)}.payroll-details-grid{grid-template-columns:1fr}}
 @media print{
   @page{size:A4 portrait;margin:10mm}
   .sidebar,.no-print,body>nav{display:none!important}
@@ -193,6 +217,7 @@
   body.payroll-print-mode .payroll-table{font-size:10px!important}
   body.payroll-print-mode .payroll-table thead{display:table-header-group}
   body.payroll-print-mode .payroll-export-only{display:table-cell!important}
+  body.payroll-print-mode .payroll-detail-column{display:table-cell!important}
   body.payroll-print-mode .payroll-table tr{break-inside:avoid;page-break-inside:avoid}
   body.payroll-print-mode .payroll-total-card{display:flex!important;margin-top:10px;padding:8px 12px;font-size:14px;break-inside:avoid}
   body.payroll-print-mode .payroll-total-card strong{font-size:16px}
@@ -224,6 +249,22 @@ document.querySelectorAll('.payroll-row').forEach(function(row){
   row.addEventListener('dblclick',function(event){
     if(event.target.closest('input,button,a,details')) return;
     if(row.dataset.receiptUrl){window.open(row.dataset.receiptUrl,'_blank');}
+  });
+});
+document.querySelectorAll('.payroll-details-action').forEach(function(button){
+  button.addEventListener('click',function(){
+    const formatMoney=(value)=>new Intl.NumberFormat('en-US').format(Number(value||0));
+    document.getElementById('payrollDetailName').textContent=button.dataset.name||'-';
+    document.getElementById('payrollDetailJob').textContent=button.dataset.job||'-';
+    document.getElementById('payrollDetailSalary').textContent=formatMoney(button.dataset.salary);
+    document.getElementById('payrollDetailBonus').textContent=formatMoney(button.dataset.bonus);
+    document.getElementById('payrollDetailReward').textContent=formatMoney(button.dataset.reward);
+    document.getElementById('payrollDetailDeduction').textContent=formatMoney(button.dataset.deduction);
+    document.getElementById('payrollDetailAdvance').textContent=formatMoney(button.dataset.advance);
+    document.getElementById('payrollDetailTotal').textContent=formatMoney(button.dataset.total);
+    const rowMenu=button.closest('.payroll-employee-row-menu');
+    if(rowMenu) rowMenu.removeAttribute('open');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('payrollDetailsModal')).show();
   });
 });
 (() => {
