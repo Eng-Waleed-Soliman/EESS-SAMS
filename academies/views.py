@@ -562,17 +562,6 @@ REPORT_TYPE_OPTIONS = [
     ('security_log', 'سجل الأمن'),
 ]
 
-CAFETERIA_EXPENSE_CATEGORY_NAMES = {
-    'مشتروات أصناف الكافيتريا',
-    'مشتروات أصناف الكافتيريا',
-    'مشتريات أصناف الكافيتريا',
-    'مشتريات أصناف الكافتيريا',
-    'مصاريف تشغيل الكافيتريا',
-    'مصاريف تشغيل الكافتيريا',
-    'مصروفات تشغيل الكافيتريا',
-    'مصروفات تشغيل الكافتيريا',
-}
-
 ARABIC_MONTH_NAMES = {
     1: 'يناير',
     2: 'فبراير',
@@ -2746,8 +2735,6 @@ def _cafeteria_cash_balance(active_branch=None, all_branches=False):
         income_source=FinancialVoucher.SOURCE_CAFETERIA,
         income_allocations__isnull=True,
     )
-    operating_expenses = CafeteriaOperatingExpense.objects.all()
-    categorized_expenses = MonthlyExpense.objects.select_related('category')
     if not all_branches:
         items = items.filter(branch=active_branch)
         supplies = supplies.filter(branch=active_branch)
@@ -2771,15 +2758,8 @@ def _cafeteria_cash_balance(active_branch=None, all_branches=False):
         ):
             legacy_branch_filter |= Q(branch__isnull=True)
         legacy_voucher_supplies = legacy_voucher_supplies.filter(legacy_branch_filter)
-        operating_expenses = operating_expenses.filter(branch=active_branch)
-        categorized_expenses = categorized_expenses.filter(branch=active_branch)
 
-    purchases = CafeteriaPurchase.objects.filter(item__in=items)
     sales = CafeteriaSale.objects.filter(item__in=items).select_related('item')
-    purchase_cash_total = sum(
-        row.total_amount
-        for row in purchases.select_related('item').only('quantity', 'unit_price', 'item__item_type')
-    )
     sales_cash_total = sum(
         row.total_amount
         for row in sales.only('quantity', 'unit_price', 'addon_quantity', 'addon_unit_price', 'item__item_type')
@@ -2787,11 +2767,6 @@ def _cafeteria_cash_balance(active_branch=None, all_branches=False):
     supplied_cash_total = supplies.aggregate(total=Sum('amount'))['total'] or 0
     voucher_supplied_cash_total = voucher_supplies.aggregate(total=Sum('amount'))['total'] or 0
     voucher_supplied_cash_total += legacy_voucher_supplies.aggregate(total=Sum('amount'))['total'] or 0
-    operating_expense_total = operating_expenses.aggregate(total=Sum('amount'))['total'] or 0
-    categorized_expense_total = sum(
-        row.amount for row in categorized_expenses
-        if row.category_id and _is_cafeteria_cash_expense_category(row.category.name)
-    )
     if all_branches:
         cash_adjustment_total = Branch.objects.aggregate(
             total=Sum('cafeteria_cash_adjustment')
@@ -2801,22 +2776,9 @@ def _cafeteria_cash_balance(active_branch=None, all_branches=False):
             active_branch.cafeteria_cash_adjustment if active_branch else 0
         )
     return (
-        sales_cash_total - purchase_cash_total - supplied_cash_total - voucher_supplied_cash_total
-        - operating_expense_total - categorized_expense_total + cash_adjustment_total
+        sales_cash_total - supplied_cash_total - voucher_supplied_cash_total
+        + cash_adjustment_total
     )
-
-
-def _is_cafeteria_cash_expense_category(category_name):
-    """Recognize cafeteria purchase/operation categories despite common spelling variants."""
-    normalized = _norm(category_name)
-    if normalized in {_norm(name) for name in CAFETERIA_EXPENSE_CATEGORY_NAMES}:
-        return True
-    is_cafeteria = 'كافيتريا' in normalized or 'كافتيريا' in normalized
-    is_purchase = 'مشتروات' in normalized or 'مشتريات' in normalized
-    is_operating = 'تشغيل' in normalized and (
-        'مصروفات' in normalized or 'مصاريف' in normalized
-    )
-    return is_cafeteria and (is_purchase or is_operating)
 
 
 def _is_cafeteria_purchase_expense_category(category_name):

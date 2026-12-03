@@ -47,6 +47,7 @@ from .models import (
     CafeteriaHospitalityItem,
     CafeteriaIngredientUsage,
     CafeteriaItem,
+    CafeteriaOperatingExpense,
     CafeteriaPurchase,
     CafeteriaRecipeComponent,
     CafeteriaSale,
@@ -58,6 +59,7 @@ from .models import (
     Employee,
     ExpenseCategory,
     FinancialVoucher,
+    FinancialVoucherIncomeAllocation,
     JobTitle,
     MonthlyExpense,
     OperatingExpense,
@@ -1615,6 +1617,46 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(response.context['sort_by'], 'category')
         sorted_items = [row['item'] for row in response.context['rows']]
         self.assertLess(sorted_items.index(water), sorted_items.index(sandwich))
+
+    def test_cafeteria_cash_ignores_expenses_and_deducts_cafeteria_supply_voucher(self):
+        today = date.today()
+        category = CafeteriaCategory.objects.create(code=903, name='اختبار كاش الكافيتريا')
+        item = CafeteriaItem.objects.create(
+            category=category, code=903, name='صنف اختبار الكاش',
+            opening_quantity=20, purchase_price=100, sale_price=100,
+        )
+        CafeteriaSale.objects.create(
+            item=item, sale_date=today, quantity=10, unit_price=100,
+        )
+        CafeteriaPurchase.objects.create(
+            item=item, purchase_date=today, quantity=3, unit_price=100,
+        )
+        CafeteriaOperatingExpense.objects.create(
+            expense_date=today, title='تشغيل اختبار', amount=150, created_by=self.user,
+        )
+        expense_category = ExpenseCategory.objects.create(name='مشتروات أصناف الكافيتريا')
+        MonthlyExpense.objects.create(
+            category=expense_category, title=expense_category.name,
+            expense_month=today, amount=75,
+        )
+        voucher = FinancialVoucher.objects.create(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY,
+            amount=200,
+            statement='توريد دخل الكافيتريا',
+            voucher_date=today,
+            signature_title='مدير التشغيل',
+            created_by=self.user,
+        )
+        FinancialVoucherIncomeAllocation.objects.create(
+            voucher=voucher,
+            source=FinancialVoucher.SOURCE_CAFETERIA,
+            amount=200,
+        )
+
+        response = self.client.get(reverse('cafe_inventory'), {'preset': 'today'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['cafeteria_cash'], 800)
 
     def test_cafeteria_staff_prices_are_saved_and_used_for_staff_orders(self):
         category = CafeteriaCategory.objects.create(code=813, name='Staff prices')
