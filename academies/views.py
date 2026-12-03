@@ -6061,13 +6061,20 @@ def reports_home_v2(request):
                 categorized_cafeteria_purchase_expenses.append(expense)
             expense_rows.append({
                 'type': 'مصروف شهري', 'date': expense.expense_month,
-                'title': category_name,
+                'title': category_name, 'created_by': '-',
                 'amount': expense.amount, 'notes': expense.notes,
             })
-        for expense in daily_expense_qs.filter(expense_date__range=(start, end)):
+        for expense in daily_expense_qs.filter(
+            expense_date__range=(start, end)
+        ).select_related('created_by'):
             expense_rows.append({
                 'type': 'مصروف يومي', 'date': expense.expense_date,
-                'title': expense.title, 'amount': expense.amount, 'notes': expense.notes,
+                'title': expense.title,
+                'created_by': (
+                    expense.created_by.get_full_name().strip()
+                    or expense.created_by.username
+                ) if expense.created_by_id else '-',
+                'amount': expense.amount, 'notes': expense.notes,
             })
         cafeteria_purchase_details = list(CafeteriaPurchase.objects.filter(
             purchase_date__range=(start, end), item__in=cafeteria_item_qs
@@ -6078,6 +6085,20 @@ def reports_home_v2(request):
             ).select_related('created_by')
         )
         expense_rows.sort(key=lambda item: (item['date'], item['title']))
+        expense_category_groups = {}
+        for expense_row in expense_rows:
+            category_name = expense_row['title'] or 'بدون فئة'
+            group = expense_category_groups.setdefault(category_name, {
+                'category_name': category_name,
+                'amount': 0,
+                'details': [],
+            })
+            group['amount'] += int(expense_row['amount'] or 0)
+            group['details'].append(expense_row)
+        expense_category_rows = sorted(
+            expense_category_groups.values(),
+            key=lambda item: item['category_name'],
+        )
         categorized_cafeteria_purchase_total = sum(
             int(expense.amount or 0) for expense in categorized_cafeteria_purchase_expenses
         )
@@ -6108,6 +6129,8 @@ def reports_home_v2(request):
             'income_cafeteria_rows': cafeteria_income_rows,
             'income_cafeteria_total': cafeteria_income_total,
             'income_expense_rows': expense_rows,
+            'income_expense_category_rows': expense_category_rows,
+            'income_expenses_grouped': range_mode == 'custom',
             'income_cafeteria_purchase_details': cafeteria_purchase_details,
             'income_categorized_cafeteria_purchase_expenses': categorized_cafeteria_purchase_expenses,
             'income_cafeteria_operating_expense_details': cafeteria_operating_expense_details,

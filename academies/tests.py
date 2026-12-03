@@ -177,6 +177,50 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(former_employees, 'تم تسليم العهدة.')
         self.assertContains(former_employees, 'الموظفون الحاليون')
 
+    def test_custom_period_income_report_groups_expenses_by_category_with_details(self):
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+        category = ExpenseCategory.objects.create(name='صيانة عامة')
+        MonthlyExpense.objects.create(
+            category=category, title=category.name,
+            expense_month=date(2026, 11, 5), amount=100,
+            notes='صيانة كهرباء',
+        )
+        MonthlyExpense.objects.create(
+            category=category, title=category.name,
+            expense_month=date(2026, 11, 15), amount=250,
+            notes='صيانة سباكة',
+        )
+        DailyExpense.objects.create(
+            title=category.name, expense_date=date(2026, 11, 20),
+            amount=50, notes='خامات عاجلة', created_by=self.user,
+        )
+
+        response = self.client.get(reverse('reports_home'), {
+            'report_type': 'monthly_income',
+            'range_mode': 'custom',
+            'date_from': '2026-11-01',
+            'date_to': '2026-11-30',
+            'branch_id': 'all',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['income_expenses_grouped'])
+        self.assertEqual(len(response.context['income_expense_category_rows']), 1)
+        grouped = response.context['income_expense_category_rows'][0]
+        self.assertEqual(grouped['category_name'], category.name)
+        self.assertEqual(grouped['amount'], 400)
+        self.assertEqual(len(grouped['details']), 3)
+        self.assertContains(response, '<th colspan="3">فئة المصروف</th>', html=True)
+        self.assertContains(response, '<th>عدد العمليات</th>', html=True)
+        self.assertContains(response, 'class="expense-category-menu"')
+        self.assertContains(response, '>التفاصيل</button>')
+        self.assertContains(response, 'id="incomeExpenseCategoryDetails1"')
+        self.assertNotContains(response, 'تاريخ الصرف')
+        self.assertContains(response, 'صيانة كهرباء')
+        self.assertContains(response, 'صيانة سباكة')
+        self.assertContains(response, 'خامات عاجلة')
+
     def test_create_independent_user_with_selected_permissions_and_login(self):
         self.user.is_superuser = True
         self.user.save(update_fields=['is_superuser'])
