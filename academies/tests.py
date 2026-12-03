@@ -1618,6 +1618,23 @@ class ApplicationFlowsTests(TestCase):
         sorted_items = [row['item'] for row in response.context['rows']]
         self.assertLess(sorted_items.index(water), sorted_items.index(sandwich))
 
+    def test_cafeteria_sales_and_items_use_requested_action_menus(self):
+        sales_page = self.client.get(reverse('cafe_sale_list'))
+        self.assertEqual(sales_page.status_code, 200)
+        self.assertContains(sales_page, 'class="cafe-actions-menu"')
+        self.assertNotContains(sales_page, reverse('cafe_category_list'))
+        self.assertNotContains(sales_page, reverse('cafe_cash_supply_create'))
+
+        items_page = self.client.get(reverse('cafe_item_list'))
+        self.assertEqual(items_page.status_code, 200)
+        self.assertContains(items_page, 'id="itemActionsMenu"')
+        self.assertContains(items_page, 'aria-label="فتح قائمة إجراءات أصناف الكافيتريا"')
+        self.assertContains(items_page, reverse('cafe_sale_list'))
+        self.assertContains(items_page, reverse('cafe_purchase_list'))
+        self.assertContains(items_page, reverse('cafe_inventory'))
+        self.assertContains(items_page, reverse('cafe_item_create'))
+        self.assertNotContains(items_page, reverse('cafe_category_list'))
+
     def test_cafeteria_cash_ignores_expenses_and_deducts_cafeteria_supply_voucher(self):
         today = date.today()
         category = CafeteriaCategory.objects.create(code=903, name='اختبار كاش الكافيتريا')
@@ -3999,7 +4016,7 @@ class ApplicationFlowsTests(TestCase):
 
         response = self.client.get(reverse('cafe_sale_list'))
         self.assertContains(response, reverse('cafe_menu'))
-        self.assertContains(response, reverse('cafe_cash_supply_create'))
+        self.assertNotContains(response, reverse('cafe_cash_supply_create'))
         self.assertNotContains(response, reverse('cafe_category_list'))
         self.assertNotContains(response, reverse('cafe_item_list'))
         self.assertNotContains(response, reverse('cafe_purchase_list'))

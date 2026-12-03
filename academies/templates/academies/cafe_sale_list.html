@@ -9,14 +9,12 @@
     </summary>
     <div class="cafe-actions-dropdown">
       {% if not is_cafeteria_specialist %}
-      <a class="btn" href="{% url 'cafe_category_list' %}">فئات الأصناف</a>
       <a class="btn" href="{% url 'cafe_item_list' %}">الأصناف</a>
       <a class="btn" href="{% url 'cafe_purchase_list' %}">مخزون الكافيتريا</a>
       {% endif %}
       <a class="btn" href="{% url 'cafe_menu' %}">المنيو</a>
       <a class="btn" href="{% url 'cafe_orders' %}">الأوردرات</a>
       <a class="btn" href="{% url 'cafe_inventory' %}">الجرد</a>
-      <a class="btn" href="{% url 'cafe_cash_supply_create' %}?next=sales">توريد مبلغ مالي</a>
     </div>
   </details>
   <div class="cafe-brand-banner" aria-label="TIME OUT Café - Eat, Drink, Recharge">
