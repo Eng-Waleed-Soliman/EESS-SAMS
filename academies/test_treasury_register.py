@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from django.contrib.auth.models import User
@@ -9,6 +10,7 @@ from .models import (
     ExpenseCategory,
     FinancialVoucher,
     FinancialVoucherAcademyAllocation,
+    FinancialVoucherExpenseAllocation,
     FinancialVoucherIncomeAllocation,
     UserPermission,
 )
@@ -176,6 +178,81 @@ class TreasuryRegisterTests(TestCase):
         self.assertEqual(response.status_code, 302)
         created = FinancialVoucher.objects.get(statement='إصلاح بوابة الملعب')
         self.assertEqual(created.expense_category, self.expense_category)
+
+    def test_vouchers_support_multiple_expense_items_and_cafeteria_periods(self):
+        purchase_category = ExpenseCategory.objects.create(name='مشتروات أصناف الكافيتريا')
+        transport_category = ExpenseCategory.objects.create(name='انتقالات')
+        disbursement_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_DISBURSEMENT])
+        form_page = self.client.get(disbursement_url)
+        self.assertContains(form_page, 'إضافة بند صرف')
+        self.assertContains(form_page, 'id="expenseAllocationRows"')
+
+        response = self.client.post(disbursement_url, {
+            'expense_allocations': json.dumps([
+                {
+                    'category_id': purchase_category.pk,
+                    'amount': 3200,
+                    'date_from': '2026-11-01',
+                    'date_to': '2026-11-15',
+                },
+                {
+                    'category_id': transport_category.pk,
+                    'amount': 800,
+                    'date_from': '',
+                    'date_to': '',
+                },
+            ]),
+            'amount': 0,
+            'statement': '',
+            'voucher_date': '2026-11-20',
+            'submit_action': 'save',
+        })
+        self.assertEqual(response.status_code, 302)
+        voucher = FinancialVoucher.objects.filter(
+            voucher_type=FinancialVoucher.TYPE_DISBURSEMENT,
+        ).latest('id')
+        self.assertEqual(voucher.amount, 4000)
+        self.assertEqual(voucher.expense_category, purchase_category)
+        self.assertEqual(voucher.expense_allocations.count(), 2)
+        purchase_row = FinancialVoucherExpenseAllocation.objects.get(
+            voucher=voucher, category=purchase_category,
+        )
+        self.assertEqual(purchase_row.period_date_from, date(2026, 11, 1))
+        self.assertEqual(purchase_row.period_date_to, date(2026, 11, 15))
+        self.assertIn('مشتروات أصناف الكافيتريا: 3,200 جنيه', voucher.statement)
+        self.assertIn('من 01/11/2026 إلى 15/11/2026', voucher.statement)
+        self.assertIn('انتقالات: 800 جنيه', voucher.statement)
+
+        report = self.client.get(reverse('treasury_monthly_report'), {
+            'month': '2026-11', 'branch_id': 'all',
+        })
+        self.assertContains(report, 'إجمالي البند: 3200')
+        self.assertContains(report, 'إجمالي البند: 800')
+        self.assertEqual(report.context['disbursement_total'], 4700)
+
+        supply_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_SUPPLY])
+        supply_page = self.client.get(supply_url)
+        self.assertContains(supply_page, 'name="cafeteria_date_from"')
+        self.assertContains(supply_page, 'name="cafeteria_date_to"')
+        supply_response = self.client.post(supply_url, {
+            'income_sources': [FinancialVoucher.SOURCE_CAFETERIA],
+            'cafeteria_amount': 1500,
+            'cafeteria_date_from': '2026-11-16',
+            'cafeteria_date_to': '2026-11-20',
+            'amount': 0,
+            'voucher_date': '2026-11-20',
+        })
+        self.assertEqual(supply_response.status_code, 302)
+        supply = FinancialVoucher.objects.filter(
+            voucher_type=FinancialVoucher.TYPE_SUPPLY,
+        ).latest('id')
+        cafeteria_row = supply.income_allocations.get(source=FinancialVoucher.SOURCE_CAFETERIA)
+        self.assertEqual(cafeteria_row.daily_booking_date_from, date(2026, 11, 16))
+        self.assertEqual(cafeteria_row.daily_booking_date_to, date(2026, 11, 20))
+        treasury = self.client.get(reverse('treasury_register'), {
+            'tab': 'supply', 'month': '2026-11', 'branch_id': 'all',
+        })
+        self.assertContains(treasury, 'فترة دخل الكافيتريا من 16/11/2026 إلى 20/11/2026')
 
     def test_deposit_vouchers_have_a_separate_report_and_do_not_change_income(self):
         deposit_voucher = FinancialVoucher.objects.create(

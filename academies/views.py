@@ -5279,6 +5279,7 @@ def financial_voucher_create(request, voucher_type):
             if len(cafeteria_branch_ids) == 1:
                 voucher.branch_id = cafeteria_branch_ids[0]
         voucher.save()
+        form.save_expense_allocations(voucher)
         form.save_academy_allocations(voucher)
         form.save_income_allocations(voucher)
         destination = reverse('financial_voucher_detail', kwargs={'pk': voucher.pk})
@@ -5312,6 +5313,7 @@ def financial_voucher_update(request, pk):
     )
     if form.is_valid():
         voucher = form.save()
+        form.save_expense_allocations(voucher)
         form.save_academy_allocations(voucher)
         form.save_income_allocations(voucher)
         destination = reverse('financial_voucher_detail', kwargs={'pk': voucher.pk})
@@ -5350,7 +5352,7 @@ def financial_voucher_detail(request, pk):
         return denied
     voucher = get_object_or_404(
         FinancialVoucher.objects.select_related('created_by', 'expense_category').prefetch_related(
-            'academy_allocations__academy', 'income_allocations'
+            'academy_allocations__academy', 'income_allocations', 'expense_allocations__category'
         ),
         pk=pk,
     )
@@ -6454,6 +6456,10 @@ def _treasury_income_details(voucher, source, allocation=None, academy=None):
             return f'فترة الحجز اليومي من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
         return 'توريد دخل الحجز اليومي'
     if allocation is not None and source == FinancialVoucher.SOURCE_CAFETERIA:
+        date_from = allocation.daily_booking_date_from
+        date_to = allocation.daily_booking_date_to
+        if date_from and date_to:
+            return f'فترة دخل الكافيتريا من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
         return 'توريد إيراد الكافيتريا'
     if allocation is not None and source == FinancialVoucher.SOURCE_SPORTS_ACADEMIES:
         return f'نوع المبلغ: {voucher.get_academy_payment_kind_display()}'
@@ -6541,6 +6547,36 @@ def _treasury_group_rows(rows):
     return list(groups.values())
 
 
+def _treasury_disbursement_rows(vouchers):
+    rows = []
+    for voucher in vouchers:
+        allocations = list(voucher.expense_allocations.all())
+        if allocations:
+            for allocation in allocations:
+                details = f'{allocation.category.name}: {allocation.amount:,} جنيه'
+                if allocation.period_date_from and allocation.period_date_to:
+                    details += (
+                        f' — عن الفترة من {allocation.period_date_from:%d/%m/%Y}'
+                        f' إلى {allocation.period_date_to:%d/%m/%Y}'
+                    )
+                rows.append({
+                    'voucher': voucher,
+                    'date': voucher.voucher_date,
+                    'source': allocation.category.name,
+                    'details': details,
+                    'amount': allocation.amount,
+                })
+        else:
+            rows.append({
+                'voucher': voucher,
+                'date': voucher.voucher_date,
+                'source': voucher.expense_category.name if voucher.expense_category else 'غير محدد',
+                'details': voucher.statement or '-',
+                'amount': voucher.amount,
+            })
+    return rows
+
+
 @login_required
 def treasury_register(request):
     denied = _voucher_access_or_redirect(request)
@@ -6554,7 +6590,7 @@ def treasury_register(request):
     vouchers = FinancialVoucher.objects.select_related(
         'created_by', 'reviewed_by', 'expense_category',
     ).prefetch_related(
-        'academy_allocations__academy', 'income_allocations',
+        'academy_allocations__academy', 'income_allocations', 'expense_allocations__category',
     ).filter(
         voucher_type=selected_tab,
         voucher_date__range=(start, end),
@@ -6585,7 +6621,7 @@ def treasury_monthly_report(request):
     vouchers = FinancialVoucher.objects.select_related(
         'created_by', 'reviewed_by', 'expense_category',
     ).prefetch_related(
-        'academy_allocations__academy', 'income_allocations',
+        'academy_allocations__academy', 'income_allocations', 'expense_allocations__category',
     ).filter(voucher_date__range=(start, end))
     if not all_branches:
         vouchers = vouchers.filter(branch=active_branch)
@@ -6598,17 +6634,10 @@ def treasury_monthly_report(request):
         [voucher for voucher in vouchers if voucher.voucher_type == FinancialVoucher.TYPE_SUPPLY],
         academy_names,
     )
-    disbursement_rows = [
-        {
-            'voucher': voucher,
-            'date': voucher.voucher_date,
-            'source': voucher.expense_category.name if voucher.expense_category else 'غير محدد',
-            'details': voucher.statement or '-',
-            'amount': voucher.amount,
-        }
-        for voucher in vouchers
+    disbursement_rows = _treasury_disbursement_rows([
+        voucher for voucher in vouchers
         if voucher.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT
-    ]
+    ])
     return render(request, 'academies/treasury_monthly_report.html', {
         'month_value': month_value,
         'active_branch': active_branch,

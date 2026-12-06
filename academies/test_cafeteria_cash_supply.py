@@ -140,6 +140,8 @@ class CafeteriaCashSupplyTests(TestCase):
                 FinancialVoucher.SOURCE_DAILY_BOOKING,
             ],
             'cafeteria_amount': 31,
+            'cafeteria_date_from': date.today().isoformat(),
+            'cafeteria_date_to': date.today().isoformat(),
             'daily_booking_amount': 12,
             'daily_booking_date_from': date.today().isoformat(),
             'daily_booking_date_to': date.today().isoformat(),

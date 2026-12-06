@@ -1050,6 +1050,42 @@ class FinancialVoucherIncomeAllocation(models.Model):
         return f'{self.get_source_display()} - {self.amount}'
 
 
+class FinancialVoucherExpenseAllocation(models.Model):
+    voucher = models.ForeignKey(
+        FinancialVoucher,
+        on_delete=models.CASCADE,
+        related_name='expense_allocations',
+        verbose_name='أمر الصرف',
+    )
+    category = models.ForeignKey(
+        'ExpenseCategory',
+        on_delete=models.PROTECT,
+        related_name='financial_voucher_allocations',
+        verbose_name='بند الصرف',
+    )
+    amount = models.PositiveIntegerField(verbose_name='المبلغ المالي')
+    period_date_from = models.DateField(
+        null=True, blank=True, verbose_name='بداية فترة المصروف',
+    )
+    period_date_to = models.DateField(
+        null=True, blank=True, verbose_name='نهاية فترة المصروف',
+    )
+
+    class Meta:
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['voucher', 'category'],
+                name='unique_expense_category_per_financial_voucher',
+            ),
+        ]
+        verbose_name = 'بند في أمر صرف'
+        verbose_name_plural = 'بنود أوامر الصرف'
+
+    def __str__(self):
+        return f'{self.category.name} - {self.amount}'
+
+
 class AcademyMonthlyRentPayment(models.Model):
     academy = models.ForeignKey(Academy, on_delete=models.CASCADE, related_name='monthly_rent_payments', verbose_name='الأكاديمية')
     month = models.DateField(verbose_name='الشهر')

@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.core.files.uploadedfile import UploadedFile, SimpleUploadedFile
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, UsernameField
-from .models import Academy, DailyBooking, Customer, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, AcademyOperationOverride, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, FacilityGalleryImage, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyDepositPlan, DailyIncomeSupply, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation
+from .models import Academy, DailyBooking, Customer, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, AcademyOperationOverride, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, FacilityGalleryImage, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyDepositPlan, DailyIncomeSupply, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, FinancialVoucherExpenseAllocation
 from .constants import (
     OPERATION_PLACE_CHOICES, OPERATION_SCREEN_PLACES, TRAINING_DAY_CHOICES,
     TIME_CHOICES, TIME_INDEX, SPORT_ACTIVITY_CHOICES, TRAINING_SLOT_CHOICES,
@@ -1352,6 +1352,14 @@ class FinancialVoucherForm(forms.ModelForm):
         label='مبلغ دخل الكافيتريا', required=False, min_value=1,
         widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '1'}),
     )
+    cafeteria_date_from = forms.DateField(
+        label='دخل الكافيتريا من تاريخ', required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+    )
+    cafeteria_date_to = forms.DateField(
+        label='دخل الكافيتريا إلى تاريخ', required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+    )
     academies = forms.ModelMultipleChoiceField(
         label='اسم الأكاديمية',
         queryset=Academy.objects.none(),
@@ -1359,6 +1367,7 @@ class FinancialVoucherForm(forms.ModelForm):
         widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': '7'}),
     )
     academy_allocations = forms.CharField(required=False, widget=forms.HiddenInput())
+    expense_allocations = forms.CharField(required=False, widget=forms.HiddenInput())
     signature_title = forms.ChoiceField(
         label='مسمى وظيفة التوقيع',
         choices=[],
@@ -1400,15 +1409,41 @@ class FinancialVoucherForm(forms.ModelForm):
             self.fields.pop('statement', None)
             self.fields.pop('expense_category', None)
         else:
-            self.fields['expense_category'].required = True
+            self.fields['amount'].label = 'إجمالي المبلغ المالي'
+            self.fields['amount'].required = False
+            self.fields['amount'].widget.attrs['readonly'] = 'readonly'
+            self.fields['statement'].required = False
+            self.fields['statement'].widget.attrs['readonly'] = 'readonly'
+            self.fields['expense_category'].required = False
             self.fields['expense_category'].empty_label = 'اختر بند الصرف'
             self.fields.pop('income_sources', None)
             self.fields.pop('daily_booking_amount', None)
             self.fields.pop('cafeteria_amount', None)
+            self.fields.pop('cafeteria_date_from', None)
+            self.fields.pop('cafeteria_date_to', None)
             self.fields.pop('daily_booking_date_from', None)
             self.fields.pop('daily_booking_date_to', None)
             self.fields.pop('academies', None)
             self.fields.pop('academy_allocations', None)
+        if self.instance and self.instance.pk and self.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT:
+            allocations = list(self.instance.expense_allocations.select_related('category'))
+            if allocations:
+                self.fields['expense_allocations'].initial = json.dumps([
+                    {
+                        'category_id': row.category_id,
+                        'amount': row.amount,
+                        'date_from': row.period_date_from.isoformat() if row.period_date_from else '',
+                        'date_to': row.period_date_to.isoformat() if row.period_date_to else '',
+                    }
+                    for row in allocations
+                ])
+            elif self.instance.expense_category_id:
+                self.fields['expense_allocations'].initial = json.dumps([{
+                    'category_id': self.instance.expense_category_id,
+                    'amount': self.instance.amount,
+                    'date_from': '',
+                    'date_to': '',
+                }])
         if self.instance and self.instance.pk and self.voucher_type == FinancialVoucher.TYPE_SUPPLY:
             income_rows = list(self.instance.income_allocations.all())
             if income_rows:
@@ -1420,6 +1455,8 @@ class FinancialVoucherForm(forms.ModelForm):
                         self.fields['daily_booking_date_to'].initial = row.daily_booking_date_to
                     elif row.source == FinancialVoucher.SOURCE_CAFETERIA:
                         self.fields['cafeteria_amount'].initial = row.amount
+                        self.fields['cafeteria_date_from'].initial = row.daily_booking_date_from
+                        self.fields['cafeteria_date_to'].initial = row.daily_booking_date_to
             elif self.instance.income_source:
                 self.fields['income_sources'].initial = [self.instance.income_source]
                 if self.instance.income_source == FinancialVoucher.SOURCE_DAILY_BOOKING:
@@ -1473,7 +1510,9 @@ class FinancialVoucherForm(forms.ModelForm):
 
     def clean_amount(self):
         amount = self.cleaned_data.get('amount') or 0
-        if self.voucher_type == FinancialVoucher.TYPE_SUPPLY:
+        if self.voucher_type in {
+            FinancialVoucher.TYPE_SUPPLY, FinancialVoucher.TYPE_DISBURSEMENT,
+        }:
             return amount
         if amount <= 0:
             raise forms.ValidationError('قيمة المبلغ يجب أن تكون أكبر من صفر.')
@@ -1481,6 +1520,8 @@ class FinancialVoucherForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if self.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT:
+            return self._clean_expense_allocations(cleaned)
         if self.voucher_type != FinancialVoucher.TYPE_SUPPLY:
             return cleaned
         sources = set(cleaned.get('income_sources') or [])
@@ -1504,8 +1545,19 @@ class FinancialVoucherForm(forms.ModelForm):
             cleaned['daily_booking_amount'] = None
         if FinancialVoucher.SOURCE_CAFETERIA not in sources:
             cleaned['cafeteria_amount'] = None
+            cleaned['cafeteria_date_from'] = None
+            cleaned['cafeteria_date_to'] = None
         elif (cleaned.get('cafeteria_amount') or 0) <= 0:
             self.add_error('cafeteria_amount', 'أدخل مبلغ دخل الكافيتريا.')
+        else:
+            cafeteria_date_from = cleaned.get('cafeteria_date_from')
+            cafeteria_date_to = cleaned.get('cafeteria_date_to')
+            if not cafeteria_date_from:
+                self.add_error('cafeteria_date_from', 'اختر تاريخ بداية فترة دخل الكافيتريا.')
+            if not cafeteria_date_to:
+                self.add_error('cafeteria_date_to', 'اختر تاريخ نهاية فترة دخل الكافيتريا.')
+            if cafeteria_date_from and cafeteria_date_to and cafeteria_date_from > cafeteria_date_to:
+                self.add_error('cafeteria_date_to', 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.')
         if FinancialVoucher.SOURCE_SPORTS_ACADEMIES not in sources:
             self.cleaned_academy_allocations = []
         else:
@@ -1539,6 +1591,109 @@ class FinancialVoucherForm(forms.ModelForm):
         cleaned['amount'] = total
         return cleaned
 
+    def _clean_expense_allocations(self, cleaned):
+        using_legacy_fields = False
+        try:
+            raw_rows = json.loads(cleaned.get('expense_allocations') or '[]')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raw_rows = []
+        if not isinstance(raw_rows, list):
+            raw_rows = []
+        category_ids = []
+        parsed_rows = []
+        seen_ids = set()
+        for raw in raw_rows:
+            try:
+                category_id = int(raw.get('category_id'))
+                amount = int(raw.get('amount'))
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if category_id <= 0 or amount <= 0 or category_id in seen_ids:
+                continue
+            category_ids.append(category_id)
+            parsed_rows.append({
+                'category_id': category_id,
+                'amount': amount,
+                'date_from': raw.get('date_from') or '',
+                'date_to': raw.get('date_to') or '',
+            })
+            seen_ids.add(category_id)
+
+        # يدعم الطلبات القديمة والاختبارات التي ترسل بندًا واحدًا بالطريقة السابقة.
+        if not parsed_rows and cleaned.get('expense_category') and (cleaned.get('amount') or 0) > 0:
+            using_legacy_fields = True
+            parsed_rows = [{
+                'category_id': cleaned['expense_category'].pk,
+                'amount': cleaned['amount'],
+                'date_from': '',
+                'date_to': '',
+            }]
+            category_ids = [cleaned['expense_category'].pk]
+
+        categories = {
+            category.pk: category
+            for category in ExpenseCategory.objects.filter(pk__in=category_ids)
+        }
+        valid_rows = []
+        statement_lines = []
+        for row in parsed_rows:
+            category = categories.get(row['category_id'])
+            if not category:
+                continue
+            is_cafeteria_purchase = (
+                'مشتروات' in category.name and 'كافيتريا' in category.name
+            )
+            date_from = None
+            date_to = None
+            if is_cafeteria_purchase:
+                try:
+                    date_from = date.fromisoformat(row['date_from']) if row['date_from'] else None
+                    date_to = date.fromisoformat(row['date_to']) if row['date_to'] else None
+                except ValueError:
+                    date_from = date_to = None
+                if not date_from or not date_to:
+                    self.add_error('expense_allocations', 'اختر تاريخ بداية ونهاية فترة مشتروات أصناف الكافيتريا.')
+                    continue
+                if date_from > date_to:
+                    self.add_error('expense_allocations', 'تاريخ نهاية فترة مشتروات الكافيتريا يجب ألا يسبق تاريخ البداية.')
+                    continue
+            valid_rows.append({
+                'category_id': category.pk,
+                'category_name': category.name,
+                'amount': row['amount'],
+                'date_from': date_from,
+                'date_to': date_to,
+            })
+            line = f'{category.name}: {row["amount"]:,} جنيه'
+            if date_from and date_to:
+                line += f' — عن الفترة من {date_from:%d/%m/%Y} إلى {date_to:%d/%m/%Y}'
+            statement_lines.append(line)
+
+        if not valid_rows:
+            self.add_error('expense_allocations', 'أضف بند صرف واحدًا على الأقل وحدد المبلغ المالي لكل بند.')
+            return cleaned
+        self.cleaned_expense_allocations = valid_rows
+        cleaned['expense_category'] = categories.get(valid_rows[0]['category_id'])
+        cleaned['amount'] = sum(row['amount'] for row in valid_rows)
+        if not using_legacy_fields:
+            cleaned['statement'] = '\n'.join(statement_lines)
+        return cleaned
+
+    def save_expense_allocations(self, voucher):
+        voucher.expense_allocations.all().delete()
+        if voucher.voucher_type != FinancialVoucher.TYPE_DISBURSEMENT:
+            return
+        FinancialVoucherExpenseAllocation.objects.bulk_create([
+            FinancialVoucherExpenseAllocation(
+                voucher=voucher,
+                category_id=row['category_id'],
+                amount=row['amount'],
+                period_date_from=row['date_from'],
+                period_date_to=row['date_to'],
+            )
+            for row in getattr(self, 'cleaned_expense_allocations', [])
+        ])
+
     def save_academy_allocations(self, voucher):
         voucher.academy_allocations.all().delete()
         if FinancialVoucher.SOURCE_SPORTS_ACADEMIES in set(self.cleaned_data.get('income_sources') or []):
@@ -1571,11 +1726,15 @@ class FinancialVoucherForm(forms.ModelForm):
                 amount=amount,
                 daily_booking_date_from=(
                     self.cleaned_data.get('daily_booking_date_from')
-                    if source == FinancialVoucher.SOURCE_DAILY_BOOKING else None
+                    if source == FinancialVoucher.SOURCE_DAILY_BOOKING
+                    else self.cleaned_data.get('cafeteria_date_from')
+                    if source == FinancialVoucher.SOURCE_CAFETERIA else None
                 ),
                 daily_booking_date_to=(
                     self.cleaned_data.get('daily_booking_date_to')
-                    if source == FinancialVoucher.SOURCE_DAILY_BOOKING else None
+                    if source == FinancialVoucher.SOURCE_DAILY_BOOKING
+                    else self.cleaned_data.get('cafeteria_date_to')
+                    if source == FinancialVoucher.SOURCE_CAFETERIA else None
                 ),
             ))
         FinancialVoucherIncomeAllocation.objects.bulk_create(rows)

@@ -39,7 +39,11 @@
       </div>
     </div>
     <div class="col-12" id="cafeteriaIncomeSection" hidden>
-      <div class="income-amount-box"><label class="form-label fw-bold">{{ form.cafeteria_amount.label }}</label>{{ form.cafeteria_amount }}<div class="text-danger small">{{ form.cafeteria_amount.errors }}</div></div>
+      <div class="income-amount-box row g-3">
+        <div class="col-md-6"><label class="form-label fw-bold">من تاريخ</label>{{ form.cafeteria_date_from }}<div class="text-danger small">{{ form.cafeteria_date_from.errors }}</div></div>
+        <div class="col-md-6"><label class="form-label fw-bold">إلى تاريخ</label>{{ form.cafeteria_date_to }}<div class="text-danger small">{{ form.cafeteria_date_to.errors }}</div></div>
+        <div class="col-12"><label class="form-label fw-bold">{{ form.cafeteria_amount.label }}</label>{{ form.cafeteria_amount }}<div class="text-danger small">{{ form.cafeteria_amount.errors }}</div></div>
+      </div>
     </div>
     <div class="col-12" id="academyIncomeSection" hidden>
       <div class="academy-income-box">
@@ -53,7 +57,23 @@
       </div>
     </div>
     {% endif %}
-    {% if voucher_type == 'disbursement' %}<div class="col-12"><label class="form-label fw-bold">{{ form.expense_category.label }}</label>{{ form.expense_category }}<div class="form-text">يتم الاختيار من بنود المصروفات المسجلة في الإعدادات.</div><div class="text-danger small">{{ form.expense_category.errors }}</div></div>{% endif %}
+    {% if voucher_type == 'disbursement' %}
+    <div class="col-12">
+      {{ form.expense_category.as_hidden }}{{ form.expense_allocations }}
+      <div class="expense-allocations-box">
+        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+          <div><label class="form-label fw-bold mb-0">بنود الصرف والمبالغ</label><div class="form-text">يمكن اختيار أكثر من فئة، ويُكتب المبلغ المالي بجوار كل بند.</div></div>
+          <button type="button" id="addExpenseAllocation" class="btn btn-outline-primary">إضافة بند صرف</button>
+        </div>
+        <div id="expenseAllocationRows"></div>
+        <div class="text-danger small">{{ form.expense_allocations.errors }}</div>
+      </div>
+      <template id="expenseCategoryOptions">
+        <option value="">اختر بند الصرف</option>
+        {% for category in form.expense_category.field.queryset %}<option value="{{ category.pk }}" data-cafeteria-purchase="{% if 'مشتروات' in category.name and 'كافيتريا' in category.name %}1{% else %}0{% endif %}">{{ category.name }}</option>{% endfor %}
+      </template>
+    </div>
+    {% endif %}
     <div class="col-md-6"><label class="form-label fw-bold">{{ form.amount.label }}</label>{{ form.amount }}<div id="voucherAmountInWords" class="form-text fw-bold text-primary mt-2" aria-live="polite"></div><div class="text-danger small">{{ form.amount.errors }}</div></div>
     <div class="col-md-6"><label class="form-label fw-bold">{{ form.voucher_date.label }}</label>{{ form.voucher_date }}<div class="text-danger small">{{ form.voucher_date.errors }}</div></div>
     {% if voucher_type == 'disbursement' %}<div class="col-12"><label class="form-label fw-bold">سبب الصرف</label>{{ form.statement }}<div class="text-danger small">{{ form.statement.errors }}</div></div>{% endif %}
@@ -74,10 +94,11 @@
 .voucher-form-brand img{display:block;max-width:72px;max-height:65px;object-fit:contain;margin:0 auto 5px}.voucher-form-brand .brand-ar{direction:rtl}
 .academy-income-box{padding:16px;border:1px solid #bae6fd;border-radius:14px;background:#f0f9ff}.academy-allocation-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,240px);gap:12px;align-items:start;padding:12px;margin-top:9px;border:1px solid #dbeafe;border-radius:12px;background:#fff}.academy-allocation-name{font-weight:800;padding-top:10px}.academy-allocation-words{font-size:12px;font-weight:700;color:#1d4ed8;margin-top:5px}.academy-allocation-row input{width:100%}
 .daily-booking-period-box{padding:16px;border:1px solid #bae6fd;border-radius:14px;background:#f0f9ff;margin:0}
+.expense-allocations-box{padding:16px;border:1px solid #fbbf24;border-radius:14px;background:#fffbeb}.expense-allocation-row{display:grid;grid-template-columns:minmax(230px,1.5fr) minmax(170px,1fr) auto;gap:12px;align-items:start;padding:13px;margin-top:10px;border:1px solid #fde68a;border-radius:12px;background:#fff}.expense-period-fields{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;border-radius:10px;background:#fff7ed}.expense-allocation-remove{min-width:95px!important}.expense-amount-words{font-size:12px;font-weight:700;color:#1d4ed8;margin-top:5px}
 .income-source-options #id_income_sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.income-source-options label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px;border:1px solid #7dd3fc;border-radius:12px;background:#f0f9ff;font-weight:800;cursor:pointer}.income-source-options input{width:18px;height:18px}.income-amount-box{padding:16px;border:1px solid #bae6fd;border-radius:14px;background:#f0f9ff}
 .voucher-signatories-preview{display:grid;grid-template-columns:1fr 1fr;gap:18px;direction:rtl;margin-top:8px;padding:16px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc}.voucher-signatories-preview>div{text-align:center}.voucher-signatories-preview strong,.voucher-signatories-preview span{display:block}.voucher-signatories-preview span{margin-top:7px;font-weight:800;color:#334155}
 @media(max-width:767px){.voucher-form-header{padding-top:105px}.voucher-form-header h2{padding:0}.voucher-form-brand{left:50%;transform:translateX(-50%)}}
-@media(max-width:575px){.academy-allocation-row,.voucher-signatories-preview,.income-source-options #id_income_sources{grid-template-columns:1fr}}
+@media(max-width:575px){.academy-allocation-row,.expense-allocation-row,.expense-period-fields,.voucher-signatories-preview,.income-source-options #id_income_sources{grid-template-columns:1fr}}
 </style>
 <script>
 (function(){
@@ -89,9 +110,16 @@
   const cafeteriaSection = document.getElementById('cafeteriaIncomeSection');
   const dailyAmountInput = document.getElementById('id_daily_booking_amount');
   const cafeteriaAmountInput = document.getElementById('id_cafeteria_amount');
+  const cafeteriaDateFromInput = document.getElementById('id_cafeteria_date_from');
+  const cafeteriaDateToInput = document.getElementById('id_cafeteria_date_to');
   const academySelect = document.getElementById('id_academies');
   const allocationsField = document.getElementById('id_academy_allocations');
   const rowsContainer = document.getElementById('academyAllocationRows');
+  const expenseAllocationsField = document.getElementById('id_expense_allocations');
+  const expenseRowsContainer = document.getElementById('expenseAllocationRows');
+  const expenseOptionsTemplate = document.getElementById('expenseCategoryOptions');
+  const addExpenseButton = document.getElementById('addExpenseAllocation');
+  const statementInput = document.getElementById('id_statement');
   const ones=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'];
   const teens=['عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
   const tens=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
@@ -131,6 +159,11 @@
   }
   function syncGrandTotal(){
     if(!amountInput)return;
+    if(expenseAllocationsField){
+      let expenseTotal=0;
+      expenseRowsContainer?.querySelectorAll('.expense-allocation-amount').forEach((input)=>{expenseTotal+=Math.max(0,Number.parseInt(input.value,10)||0);});
+      amountInput.value=expenseTotal||0;updateTotalWords();return;
+    }
     const sources=selectedSources();
     let total=0;
     if(sources.has('sports_academies'))total+=academyTotal();
@@ -178,10 +211,69 @@
     if(isAcademies){renderAcademyRows();}
     else if(allocationsField){allocationsField.value='[]';syncGrandTotal();}
   }
+  function readExpenseRows(){
+    if(!expenseAllocationsField)return [];
+    try{const rows=JSON.parse(expenseAllocationsField.value||'[]');return Array.isArray(rows)?rows:[];}catch(error){return [];}
+  }
+  function formatDisplayDate(value){if(!value)return '';const parts=value.split('-');return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:value;}
+  function syncExpenseRows(){
+    if(!expenseRowsContainer||!expenseAllocationsField)return;
+    const rows=[];const statements=[];
+    expenseRowsContainer.querySelectorAll('.expense-allocation-row').forEach((row)=>{
+      const select=row.querySelector('.expense-category-select');
+      const amountInputRow=row.querySelector('.expense-allocation-amount');
+      const selectedOption=select?.selectedOptions?.[0];
+      const isPurchase=selectedOption?.dataset.cafeteriaPurchase==='1';
+      const dateFrom=row.querySelector('.expense-date-from')?.value||'';
+      const dateTo=row.querySelector('.expense-date-to')?.value||'';
+      const amount=Math.max(0,Number.parseInt(amountInputRow?.value,10)||0);
+      rows.push({category_id:Number(select?.value||0),amount,date_from:isPurchase?dateFrom:'',date_to:isPurchase?dateTo:''});
+      const wordsOutput=row.querySelector('.expense-amount-words');if(wordsOutput)wordsOutput.textContent=amount?words(amount):'';
+      if(select?.value&&amount){
+        let line=`${selectedOption.textContent}: ${amount.toLocaleString('en-US')} جنيه`;
+        if(isPurchase&&dateFrom&&dateTo)line+=` — عن الفترة من ${formatDisplayDate(dateFrom)} إلى ${formatDisplayDate(dateTo)}`;
+        statements.push(line);
+      }
+    });
+    expenseAllocationsField.value=JSON.stringify(rows);
+    if(statementInput)statementInput.value=statements.join('\n');
+    syncGrandTotal();
+  }
+  function toggleExpensePeriod(row){
+    const option=row.querySelector('.expense-category-select')?.selectedOptions?.[0];
+    const period=row.querySelector('.expense-period-fields');
+    if(period)period.hidden=option?.dataset.cafeteriaPurchase!=='1';
+  }
+  function createExpenseRow(data={}){
+    if(!expenseRowsContainer||!expenseOptionsTemplate)return;
+    const row=document.createElement('div');row.className='expense-allocation-row';
+    const select=document.createElement('select');select.className='form-select expense-category-select';select.innerHTML=expenseOptionsTemplate.innerHTML;select.value=String(data.category_id||'');
+    const amountWrap=document.createElement('div');
+    const amount=document.createElement('input');amount.type='number';amount.min='1';amount.step='1';amount.className='form-control expense-allocation-amount';amount.placeholder='المبلغ المالي';amount.value=data.amount||'';
+    const amountWords=document.createElement('div');amountWords.className='expense-amount-words';amountWrap.append(amount,amountWords);
+    const remove=document.createElement('button');remove.type='button';remove.className='btn btn-outline-danger expense-allocation-remove';remove.textContent='حذف البند';
+    const period=document.createElement('div');period.className='expense-period-fields';period.hidden=true;
+    const fromWrap=document.createElement('div');fromWrap.innerHTML='<label class="form-label fw-bold">من تاريخ</label>';
+    const dateFrom=document.createElement('input');dateFrom.type='date';dateFrom.className='form-control expense-date-from';dateFrom.value=data.date_from||'';fromWrap.append(dateFrom);
+    const toWrap=document.createElement('div');toWrap.innerHTML='<label class="form-label fw-bold">إلى تاريخ</label>';
+    const dateTo=document.createElement('input');dateTo.type='date';dateTo.className='form-control expense-date-to';dateTo.value=data.date_to||'';toWrap.append(dateTo);period.append(fromWrap,toWrap);
+    row.append(select,amountWrap,remove,period);expenseRowsContainer.append(row);
+    select.addEventListener('change',()=>{toggleExpensePeriod(row);syncExpenseRows();});
+    amount.addEventListener('input',syncExpenseRows);dateFrom.addEventListener('change',syncExpenseRows);dateTo.addEventListener('change',syncExpenseRows);
+    remove.addEventListener('click',()=>{row.remove();if(!expenseRowsContainer.children.length)createExpenseRow();syncExpenseRows();});
+    toggleExpensePeriod(row);syncExpenseRows();
+  }
   academySelect?.addEventListener('change',renderAcademyRows);
   dailyAmountInput?.addEventListener('input',syncGrandTotal);
   cafeteriaAmountInput?.addEventListener('input',syncGrandTotal);
+  cafeteriaDateFromInput?.addEventListener('change',syncGrandTotal);
+  cafeteriaDateToInput?.addEventListener('change',syncGrandTotal);
   sourceFields.forEach((field)=>field.addEventListener('change',syncSource));
+  if(expenseAllocationsField){
+    const initialRows=readExpenseRows();(initialRows.length?initialRows:[{}]).forEach(createExpenseRow);
+    addExpenseButton?.addEventListener('click',()=>createExpenseRow());
+    document.getElementById('voucherForm')?.addEventListener('submit',syncExpenseRows);
+  }
   syncSource();updateTotalWords();
 })();
 </script>

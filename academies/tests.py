@@ -1409,6 +1409,8 @@ class ApplicationFlowsTests(TestCase):
             'daily_booking_date_from': date.today().isoformat(),
             'daily_booking_date_to': date.today().isoformat(),
             'cafeteria_amount': 450,
+            'cafeteria_date_from': date.today().isoformat(),
+            'cafeteria_date_to': date.today().isoformat(),
             'amount': 0,
             'statement': 'توريد إيرادات أكاديميات رياضية',
             'voucher_date': date.today().isoformat(),
