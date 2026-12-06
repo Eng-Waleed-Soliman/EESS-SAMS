@@ -6092,7 +6092,7 @@ def reports_home_v2(request):
             'income_cafeteria_total': cafeteria_income_total,
             'income_expense_rows': expense_rows,
             'income_expense_category_rows': expense_category_rows,
-            'income_expenses_grouped': range_mode == 'custom',
+            'income_expenses_grouped': True,
             'income_cafeteria_purchase_details': cafeteria_purchase_details,
             'income_categorized_cafeteria_purchase_expenses': categorized_cafeteria_purchase_expenses,
             'income_cafeteria_operating_expense_details': cafeteria_operating_expense_details,

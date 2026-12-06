@@ -3605,6 +3605,15 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(income_report.context['income_expenses_total'], 1050)
         self.assertEqual(income_report.context['income_net_total'], -1050)
         self.assertEqual(len(income_report.context['income_expense_rows']), 2)
+        self.assertTrue(income_report.context['income_expenses_grouped'])
+        self.assertEqual(len(income_report.context['income_expense_category_rows']), 2)
+        self.assertContains(income_report, '<th>عدد العمليات</th>', html=True)
+        self.assertContains(income_report, '<th class="no-print">الإجراء</th>', html=True)
+        self.assertContains(income_report, 'aria-label="فتح إجراءات فئة', count=2)
+        self.assertContains(income_report, '>التفاصيل</button>')
+        self.assertContains(income_report, 'id="incomeExpenseCategoryDetails1"')
+        self.assertContains(income_report, 'id="incomeExpenseCategoryDetails2"')
+        self.assertNotContains(income_report, '<th>تاريخ الصرف</th>', html=True)
 
     def test_settings_has_expense_categories_management(self):
         self.user.is_staff = True
