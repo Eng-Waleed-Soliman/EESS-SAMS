@@ -1893,6 +1893,10 @@ class CafeteriaSale(models.Model):
     addon_quantity = models.PositiveIntegerField(default=0, verbose_name='كمية الإضافة')
     addon_unit_price = models.PositiveIntegerField(default=0, verbose_name='سعر الإضافة وقت البيع')
     notes = models.TextField(blank=True, verbose_name='ملاحظات')
+    hospitality_payment_amount = models.PositiveIntegerField(
+        default=0,
+        verbose_name='قيمة توريد الضيافة',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1902,12 +1906,16 @@ class CafeteriaSale(models.Model):
 
     @property
     def total_amount(self):
+        if self.hospitality_payment_amount:
+            return int(self.hospitality_payment_amount)
         item_total = self.item.amount_for_quantity(self.quantity, self.unit_price)
         addon_total = (self.addon_quantity or 0) * (self.addon_unit_price or 0)
         return int(item_total + addon_total)
 
     @property
     def estimated_profit(self):
+        if self.hospitality_payment_amount:
+            return int(self.hospitality_payment_amount)
         item_revenue = self.item.amount_for_quantity(self.quantity, self.unit_price)
         item_cost = self.item.base_unit_cost * Decimal(self.quantity or 0)
         item_profit = Decimal(item_revenue) - item_cost
@@ -2087,6 +2095,40 @@ class CafeteriaHospitalityItem(models.Model):
 
     def __str__(self):
         return f'{self.item_name} - {self.quantity}'
+
+
+class CafeteriaHospitalityPayment(models.Model):
+    board_member = models.ForeignKey(
+        Shareholder,
+        on_delete=models.PROTECT,
+        related_name='cafeteria_hospitality_payments',
+        verbose_name='الشخص',
+    )
+    payment_date = models.DateField(default=datetime.date.today, verbose_name='تاريخ التوريد')
+    amount = models.PositiveIntegerField(verbose_name='المبلغ المورد')
+    sale = models.OneToOneField(
+        CafeteriaSale,
+        on_delete=models.CASCADE,
+        related_name='hospitality_payment',
+        verbose_name='حركة المبيعات المرتبطة',
+    )
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='cafeteria_hospitality_payments_created',
+        verbose_name='سجل بواسطة',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-payment_date', '-id']
+        verbose_name = 'توريد مبلغ ضيافة'
+        verbose_name_plural = 'توريدات مبالغ الضيافة'
+
+    def __str__(self):
+        return f'{self.board_member} - {self.payment_date} - {self.amount}'
 
 
 class CafeteriaIngredientUsage(models.Model):

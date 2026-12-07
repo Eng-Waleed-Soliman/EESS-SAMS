@@ -23,7 +23,7 @@ from django.http import HttpResponse, Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from datetime import date, timedelta
-from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
+from .models import Academy, DailyBooking, Customer, OperationDayCancellation, AcademyOperationOverride, Shareholder, ShareholderProfitWithdrawal, Employee, FoundingExpense, ExpenseCategory, AllocatedAmountCategory, AllocatedAmountTransaction, MonthlyExpense, DailyExpense, OperatingExpense, CafeteriaCategory, CafeteriaItem, CafeteriaRecipeComponent, CafeteriaIngredientUsage, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale, CafeteriaHospitality, CafeteriaHospitalityItem, CafeteriaHospitalityPayment, CafeteriaCashSupply, CafeteriaOperatingExpense, UserPermission, DailyBookingCheckout, DailyIncomeSupply, JobTitle, BonusTier, AppSetting, WebsiteSetting, Branch, BranchGalleryImage, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry, AcademyDepositPlan, AcademyDepositInstallment, FinancialVoucher, FinancialVoucherAcademyAllocation, FinancialVoucherIncomeAllocation, SecurityMovement
 from .forms import AcademyForm, DailyBookingForm, ShareholderForm, ShareholderProfitWithdrawalForm, EmployeeForm, EmployeeTerminationForm, FoundingExpenseForm, ExpenseCategoryForm, AllocatedAmountCategoryForm, AllocatedAmountTransactionForm, MonthlyExpenseForm, DailyExpenseForm, OperatingExpenseForm, CafeteriaCategoryForm, CafeteriaItemForm, CafeteriaRecipeComponentFormSet, CafeteriaPurchaseForm, CafeteriaAddonForm, CafeteriaSaleForm, CafeteriaCashSupplyForm, CafeteriaOperatingExpenseForm, EESSUserForm, EESSUserUpdateForm, EESSPermissionForm, JobTitleForm, BonusTierForm, AppSettingForm, WebsiteSettingForm, BranchForm, BranchGalleryImageFormSet, FacilityForm, SportActivityMediaForm, ActivityForm, AcademyMemberForm, DailyIncomeSupplyForm, AcademyDepositPlanForm, FinancialVoucherForm, split_values
 from .constants import OPERATION_SCREEN_PLACES, TIME_INDEX, SLOT_LABELS, WEEKDAY_AR, PERIOD_CHOICES, PERIOD_SLOT_RANGES, TIME_CHOICES
 from .models import AcademyPlayerMonthlySubscription
@@ -4102,6 +4102,115 @@ def cafe_sale_list(request):
         'pending_staff_orders': pending_staff_orders,
     })
 
+
+@login_required
+def cafe_hospitality_list(request):
+    active_branch, all_branches = selected_branch(request)
+    if request.method == 'POST':
+        try:
+            member_id = int(request.POST.get('board_member') or 0)
+            amount = int(request.POST.get('amount') or 0)
+            payment_date = date.fromisoformat(request.POST.get('payment_date') or date.today().isoformat())
+        except (TypeError, ValueError):
+            messages.error(request, 'بيانات توريد مبلغ الضيافة غير صحيحة.')
+            return redirect('cafe_hospitality_list')
+
+        if amount <= 0:
+            messages.error(request, 'اكتب مبلغًا ماليًا أكبر من صفر.')
+            return redirect('cafe_hospitality_list')
+
+        with transaction.atomic():
+            board_member = get_object_or_404(Shareholder.objects.select_for_update(), pk=member_id)
+            movement_items = CafeteriaHospitalityItem.objects.select_related('item')
+            if not all_branches:
+                movement_items = movement_items.filter(item__branch=active_branch)
+            movements = list(
+                CafeteriaHospitality.objects.select_for_update()
+                .filter(board_member=board_member)
+                .prefetch_related(Prefetch('items', queryset=movement_items))
+            )
+            hospitality_total = sum(movement.total_amount for movement in movements)
+            payment_qs = CafeteriaHospitalityPayment.objects.select_for_update().filter(
+                board_member=board_member,
+            )
+            if not all_branches:
+                payment_qs = payment_qs.filter(sale__item__branch=active_branch)
+            supplied_total = payment_qs.aggregate(total=Sum('amount'))['total'] or 0
+            outstanding = max(0, hospitality_total - supplied_total)
+            if not outstanding:
+                messages.error(request, 'لا يوجد مبلغ ضيافة مستحق على هذا الشخص.')
+                return redirect('cafe_hospitality_list')
+            if amount > outstanding:
+                messages.error(request, f'المبلغ المورد أكبر من الرصيد المستحق وقدره {outstanding}.')
+                return redirect('cafe_hospitality_list')
+
+            source_line = next(
+                (line for movement in movements for line in movement.items.all()),
+                None,
+            )
+            if source_line is None:
+                messages.error(request, 'لا توجد أصناف ضيافة مسجلة لهذا الشخص.')
+                return redirect('cafe_hospitality_list')
+
+            sale = CafeteriaSale.objects.create(
+                item=source_line.item,
+                sale_date=payment_date,
+                quantity=0,
+                unit_price=0,
+                hospitality_payment_amount=amount,
+                notes=f'توريد مبلغ ضيافة - {board_member.name}',
+            )
+            CafeteriaHospitalityPayment.objects.create(
+                board_member=board_member,
+                payment_date=payment_date,
+                amount=amount,
+                sale=sale,
+                created_by=request.user,
+            )
+        messages.success(request, 'تم توريد مبلغ الضيافة وإضافته إلى مبيعات يوم التوريد دون تغيير المخزون.')
+        return redirect('cafe_hospitality_list')
+
+    movement_items = CafeteriaHospitalityItem.objects.select_related('item')
+    if not all_branches:
+        movement_items = movement_items.filter(item__branch=active_branch)
+    movements = (
+        CafeteriaHospitality.objects.select_related('board_member')
+        .prefetch_related(Prefetch('items', queryset=movement_items))
+        .order_by('board_member__name', '-hospitality_date', '-id')
+    )
+    groups = {}
+    for movement in movements:
+        movement_lines = list(movement.items.all())
+        if not movement_lines:
+            continue
+        group = groups.setdefault(movement.board_member_id, {
+            'board_member': movement.board_member,
+            'rows': [],
+            'hospitality_total': 0,
+            'supplied_total': 0,
+            'outstanding': 0,
+        })
+        for line in movement_lines:
+            group['rows'].append({'movement': movement, 'line': line})
+            group['hospitality_total'] += line.total_amount
+
+    payment_qs = CafeteriaHospitalityPayment.objects.all()
+    if not all_branches:
+        payment_qs = payment_qs.filter(sale__item__branch=active_branch)
+    payment_totals = {
+        row['board_member']: row['total'] or 0
+        for row in payment_qs.values('board_member').annotate(total=Sum('amount'))
+    }
+    for member_id, group in groups.items():
+        group['supplied_total'] = payment_totals.get(member_id, 0)
+        group['outstanding'] = max(0, group['hospitality_total'] - group['supplied_total'])
+
+    return render(request, 'academies/cafe_hospitality_list.html', {
+        'hospitality_groups': list(groups.values()),
+        'today_value': date.today().isoformat(),
+    })
+
+
 @login_required
 def cafe_sale_create(request):
     form = CafeteriaSaleForm(request.POST or None)
@@ -6194,6 +6303,8 @@ def reports_home_v2(request):
             purchased_quantities[purchase.item_id] = purchased_quantities.get(purchase.item_id, 0) + purchase.quantity
         for sale in sales:
             sold_quantities[sale.item_id] = sold_quantities.get(sale.item_id, 0) + sale.quantity
+            if sale.hospitality_payment_amount:
+                continue
             revenue_by_item[sale.item_id] = revenue_by_item.get(sale.item_id, 0) + sale.total_amount
             profit_by_item[sale.item_id] = profit_by_item.get(sale.item_id, 0) + sale.estimated_profit
         cafeteria_rows = []

@@ -3,6 +3,7 @@ from .models import (
     Academy, Customer, DailyBooking, Shareholder, Employee,
     FoundingExpense, ExpenseCategory, MonthlyExpense, DailyExpense,
     CafeteriaCategory, CafeteriaItem, CafeteriaPurchase, CafeteriaAddon, CafeteriaSale,
+    CafeteriaHospitalityPayment,
     OperationDayCancellation, AcademyOperationOverride, UserPermission, DailyBookingCheckout,
     DailyIncomeSupply, AppSetting, WebsiteSetting, Branch, Facility, SportActivityMedia, Activity, AcademyMember, AcademyMonthlyRentPayment, AcademyRentPaymentEntry,
     AcademyDepositPlan, AcademyDepositInstallment,
@@ -197,6 +198,13 @@ class CafeteriaAddonAdmin(admin.ModelAdmin):
 @admin.register(CafeteriaSale)
 class CafeteriaSaleAdmin(admin.ModelAdmin):
     list_display = ('item', 'sale_date', 'quantity', 'unit_price', 'is_staff_sale', 'addon_name', 'addon_quantity', 'total_amount', 'estimated_profit')
+
+
+@admin.register(CafeteriaHospitalityPayment)
+class CafeteriaHospitalityPaymentAdmin(admin.ModelAdmin):
+    list_display = ('board_member', 'payment_date', 'amount', 'sale', 'created_by')
+    list_filter = ('payment_date',)
+    search_fields = ('board_member__name',)
 
 
 @admin.register(OperationDayCancellation)

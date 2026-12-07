@@ -15,6 +15,7 @@
       <a class="btn" href="{% url 'cafe_menu' %}">المنيو</a>
       <a class="btn" href="{% url 'cafe_orders' %}">الأوردرات</a>
       <a class="btn" href="{% url 'cafe_inventory' %}">الجرد</a>
+      <a class="btn" href="{% url 'cafe_hospitality_list' %}">الضيافة</a>
     </div>
   </details>
   <div class="cafe-brand-banner" aria-label="TIME OUT Café - Eat, Drink, Recharge">
@@ -207,13 +208,13 @@
       {% for s in sales %}
       <tr>
         <td>{{ s.sale_date }}</td>
-        <td>{{ s.item.name }}{% if s.is_staff_sale %} <span class="badge text-bg-info">Staff</span>{% endif %}</td>
-        <td>{{ s.quantity }} {{ s.item.unit_label }}</td>
-        <td>{{ s.unit_price }} {{ s.item.price_unit_label }}</td>
+        <td>{% if s.hospitality_payment_amount %}توريد مبلغ ضيافة{% else %}{{ s.item.name }}{% if s.is_staff_sale %} <span class="badge text-bg-info">Staff</span>{% endif %}{% endif %}</td>
+        <td>{% if s.hospitality_payment_amount %}-{% else %}{{ s.quantity }} {{ s.item.unit_label }}{% endif %}</td>
+        <td>{% if s.hospitality_payment_amount %}-{% else %}{{ s.unit_price }} {{ s.item.price_unit_label }}{% endif %}</td>
         <td>{% if s.addon_name %}{{ s.addon_name }} × {{ s.addon_quantity }}{% else %}-{% endif %}</td>
         <td>{{ s.total_amount }}</td>
         <td>{{ s.estimated_profit }}</td>
-        <td><a class="btn btn-sm" href="{% url 'cafe_sale_update' s.pk %}">تعديل</a> <a class="btn btn-sm" href="{% url 'cafe_sale_delete' s.pk %}">حذف</a></td>
+        <td>{% if s.hospitality_payment_amount %}<span class="text-muted">{{ s.notes }}</span>{% else %}<a class="btn btn-sm" href="{% url 'cafe_sale_update' s.pk %}">تعديل</a> <a class="btn btn-sm" href="{% url 'cafe_sale_delete' s.pk %}">حذف</a>{% endif %}</td>
       </tr>
       {% empty %}
       <tr><td colspan="8">لا توجد بيانات</td></tr>
