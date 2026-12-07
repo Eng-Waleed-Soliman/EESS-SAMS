@@ -3,10 +3,23 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
   <h3>{{ report_title }}</h3>
+  {% if report_type == 'cafeteria' %}
+  <details class="report-actions-menu no-print">
+    <summary class="report-actions-toggle" aria-label="فتح قائمة إجراءات تقرير الكافيتريا" title="قائمة التقرير"><span></span><span></span><span></span></summary>
+    <div class="report-actions-dropdown">
+      <button type="button" onclick="printReport(true)">تصدير PDF</button>
+      <a href="?report_type=cafeteria&amp;range_mode={{ range_mode }}&amp;month={{ month_value }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}&amp;signature_title={{ signature_title|urlencode }}&amp;section=summary">ملخص الكافيتريا</a>
+      <a href="?report_type=cafeteria&amp;range_mode={{ range_mode }}&amp;month={{ month_value }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}&amp;signature_title={{ signature_title|urlencode }}&amp;section=inventory">الجرد</a>
+      <a href="?report_type=cafeteria&amp;range_mode={{ range_mode }}&amp;month={{ month_value }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}&amp;signature_title={{ signature_title|urlencode }}&amp;section=statistics">الإحصائيات</a>
+      <a href="?report_type=cafeteria&amp;range_mode={{ range_mode }}&amp;month={{ month_value }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}&amp;signature_title={{ signature_title|urlencode }}&amp;section=hospitality">الضيافة</a>
+    </div>
+  </details>
+  {% else %}
   <div class="d-flex gap-2 flex-wrap no-print">
     <button type="button" class="btn btn-danger" onclick="printReport(true)">{% if report_type == 'statistical_analysis' %}تصدير PDF للرسم البياني{% else %}تصدير PDF{% endif %}</button>
     {% if report_type != 'expenses' %}<button type="button" class="btn btn-outline-primary" onclick="printReport(false)">طباعة</button>{% endif %}
   </div>
+  {% endif %}
 </div>
 
 <div class="card p-2 mb-4 mx-auto no-print report-filter-card">
@@ -230,10 +243,6 @@
 {% endif %}
 
 {% if report_type == 'cafeteria' %}
-<div class="d-flex gap-2 flex-wrap mb-3 no-print">
-  <a class="btn {% if section == 'hospitality' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=cafeteria&amp;range_mode={{ range_mode }}&amp;month={{ month_value }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}&amp;section=hospitality">الضيافة</a>
-</div>
-<div class="d-flex gap-2 flex-wrap mb-3"><a class="btn {% if section == 'summary' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=cafeteria&month={{ month_value }}&section=summary">ملخص الكافيتريا</a><a class="btn {% if section == 'inventory' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=cafeteria&month={{ month_value }}&section=inventory">الجرد</a><a class="btn {% if section == 'statistics' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?report_type=cafeteria&month={{ month_value }}&section=statistics">الإحصائيات</a></div>
 {% if section == 'summary' %}
 <div class="card p-3 mb-4 cafeteria-summary-report">
   <div class="table-responsive"><table class="table table-bordered align-middle text-center cafeteria-summary-table">
@@ -374,6 +383,16 @@
 
 <style>
   .print-report-header,.print-report-signature{display:none}
+  .report-actions-menu{position:relative;direction:ltr;z-index:120}
+  .report-actions-menu>summary{list-style:none}
+  .report-actions-menu>summary::-webkit-details-marker{display:none}
+  .report-actions-toggle{width:48px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid #38bdf8;border-radius:11px;background:#e0f7ff;cursor:pointer;box-shadow:0 8px 18px rgba(15,23,42,.1)}
+  .report-actions-toggle span{display:block;width:25px;height:4px;border-radius:999px;background:#0284c7}
+  .report-actions-toggle:hover,.report-actions-menu[open] .report-actions-toggle{background:#2563eb;border-color:#2563eb}
+  .report-actions-toggle:hover span,.report-actions-menu[open] .report-actions-toggle span{background:#fff}
+  .report-actions-dropdown{position:absolute;top:52px;left:0;width:225px;padding:9px;display:grid;gap:8px;background:#fff;border:1px solid #bae6fd;border-radius:13px;box-shadow:0 16px 36px rgba(15,23,42,.22);direction:rtl;z-index:125}
+  .report-actions-dropdown a,.report-actions-dropdown button{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:8px 12px;border:1px solid #7dd3fc;border-radius:9px;background:#e0f7ff;color:#0f172a;text-decoration:none;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
+  .report-actions-dropdown a:hover,.report-actions-dropdown button:hover{background:#2563eb;border-color:#2563eb;color:#fff}
   .cafeteria-detail-row>td{padding:12px!important;background:#f8fafc}
   .expense-category-actions{width:95px;overflow:visible!important}.expense-category-menu{position:relative;display:inline-block;z-index:1}.expense-category-menu[open]{z-index:90}.expense-category-menu summary{list-style:none;width:52px;height:40px;border:1px solid #7dd3fc;border-radius:10px;background:#e0f7ff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}.expense-category-menu summary::-webkit-details-marker{display:none}.expense-category-menu summary:hover,.expense-category-menu[open] summary{background:#2563eb;border-color:#2563eb;color:#fff}.expense-category-menu>div{position:absolute;top:46px;left:50%;transform:translateX(-50%);width:150px;padding:8px;border:1px solid #bae6fd;border-radius:11px;background:#fff;box-shadow:0 14px 34px rgba(15,23,42,.22);z-index:95}.expense-category-menu button{width:100%;min-height:40px;border:1px solid #7dd3fc;border-radius:8px;background:#e0f7ff;color:#0f172a;font-weight:900}.expense-category-menu button:hover{background:#2563eb;border-color:#2563eb;color:#fff}.expense-category-detail-row>td{padding:12px!important;background:#f8fafc}.expense-category-detail-row table{min-width:780px}
   .report-member-photo{width:72px;height:72px;object-fit:contain;border-radius:10px;background:#fff}.report-member-qr{width:90px;height:90px;background:#fff;padding:3px;border:1px solid #cbd5e1;border-radius:8px}
