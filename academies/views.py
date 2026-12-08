@@ -6875,6 +6875,68 @@ def allocated_amount_transaction_create(request, transaction_type):
 
 
 @login_required
+def allocated_amount_transaction_update(request, pk):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    transaction_obj = get_object_or_404(AllocatedAmountTransaction, pk=pk)
+    active_branch, all_branches = selected_branch(request)
+    if not all_branches and transaction_obj.branch_id != active_branch.pk:
+        raise Http404
+    form = AllocatedAmountTransactionForm(
+        request.POST or None,
+        instance=transaction_obj,
+        transaction_type=transaction_obj.transaction_type,
+        branch=transaction_obj.branch or active_branch,
+        all_branches=all_branches,
+    )
+    if request.method == 'POST' and form.is_valid():
+        transaction_obj = form.save()
+        messages.success(request, 'تم تعديل حركة المبلغ المخصص بنجاح.')
+        query = urlencode({
+            'tab': transaction_obj.transaction_type,
+            'year': transaction_obj.transaction_date.year,
+            'month': transaction_obj.transaction_date.month,
+            'branch_id': 'all' if all_branches else active_branch.pk,
+        })
+        return redirect(f'{reverse("allocated_amount_register")}?{query}')
+    return render(request, 'academies/allocated_amount_form.html', {
+        'form': form,
+        'transaction_type': transaction_obj.transaction_type,
+        'title': f'تعديل {transaction_obj.get_transaction_type_display()}',
+        'voucher_signatories': _financial_voucher_signatories(
+            transaction_obj.branch or (None if all_branches else active_branch)
+        ),
+    })
+
+
+@login_required
+def allocated_amount_transaction_delete(request, pk):
+    denied = _voucher_access_or_redirect(request)
+    if denied:
+        return denied
+    transaction_obj = get_object_or_404(AllocatedAmountTransaction, pk=pk)
+    active_branch, all_branches = selected_branch(request)
+    if not all_branches and transaction_obj.branch_id != active_branch.pk:
+        raise Http404
+    if request.method == 'POST':
+        query = urlencode({
+            'tab': transaction_obj.transaction_type,
+            'year': transaction_obj.transaction_date.year,
+            'month': transaction_obj.transaction_date.month,
+            'branch_id': 'all' if all_branches else active_branch.pk,
+        })
+        transaction_obj.delete()
+        messages.success(request, 'تم حذف حركة المبلغ المخصص بنجاح.')
+        return redirect(f'{reverse("allocated_amount_register")}?{query}')
+    return render(request, 'academies/simple_confirm_delete.html', {
+        'object': transaction_obj,
+        'title': 'حذف توريد مبلغ مخصص',
+        'back_url': 'allocated_amount_register',
+    })
+
+
+@login_required
 def treasury_review(request, pk):
     denied = _voucher_access_or_redirect(request)
     if denied:

@@ -95,3 +95,48 @@ class AllocatedAmountsTests(TestCase):
         self.assertNotContains(accounts_page, 'تقرير مبالغ التأمين')
         self.assertEqual(accounts_page.context['summary']['gross_income'], 0)
 
+    def test_supply_register_supports_print_edit_and_delete(self):
+        transaction = AllocatedAmountTransaction.objects.create(
+            transaction_type=AllocatedAmountTransaction.TYPE_SUPPLY,
+            income_source='sports_academies',
+            academy=self.academy,
+            category=self.category,
+            amount=7800,
+            transaction_date=date(2026, 8, 18),
+            statement='توريد قابل للتعديل',
+            created_by=self.user,
+        )
+        register = self.client.get(reverse('allocated_amount_register'), {
+            'tab': 'supply', 'year': 2026, 'month': 8, 'branch_id': 'all',
+        })
+        self.assertContains(register, '>طباعة</button>', html=False)
+        self.assertContains(register, reverse('allocated_amount_transaction_update', args=[transaction.pk]))
+        self.assertContains(register, reverse('allocated_amount_transaction_delete', args=[transaction.pk]))
+        self.assertContains(register, '>تعديل</a>', html=False)
+        self.assertContains(register, '>حذف</a>', html=False)
+
+        edit_url = reverse('allocated_amount_transaction_update', args=[transaction.pk])
+        edit_page = self.client.get(edit_url, {'branch_id': 'all'})
+        self.assertContains(edit_page, 'تعديل توريد مبلغ مخصص')
+        response = self.client.post(f'{edit_url}?branch_id=all', {
+            'income_source': 'sports_academies',
+            'academy': self.academy.pk,
+            'category': self.category.pk,
+            'amount': 9000,
+            'transaction_date': '2026-08-19',
+            'statement': 'تم تعديل التوريد',
+        })
+        self.assertEqual(response.status_code, 302)
+        transaction.refresh_from_db()
+        self.assertEqual(transaction.amount, 9000)
+        self.assertEqual(transaction.statement, 'تم تعديل التوريد')
+        self.assertEqual(transaction.created_by, self.user)
+        self.assertEqual(transaction.transaction_type, AllocatedAmountTransaction.TYPE_SUPPLY)
+
+        delete_url = reverse('allocated_amount_transaction_delete', args=[transaction.pk])
+        delete_page = self.client.get(delete_url, {'branch_id': 'all'})
+        self.assertContains(delete_page, 'حذف توريد مبلغ مخصص')
+        response = self.client.post(f'{delete_url}?branch_id=all')
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(AllocatedAmountTransaction.objects.filter(pk=transaction.pk).exists())
+
