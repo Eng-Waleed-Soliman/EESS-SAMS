@@ -6768,26 +6768,35 @@ def treasury_monthly_report(request):
     active_branch, all_branches = selected_branch(request)
     vouchers = FinancialVoucher.objects.select_related(
         'created_by', 'reviewed_by', 'expense_category',
-    ).prefetch_related(
-        'academy_allocations__academy', 'income_allocations', 'expense_allocations__category',
     ).filter(voucher_date__range=(start, end))
     if not all_branches:
         vouchers = vouchers.filter(branch=active_branch)
     vouchers = list(vouchers.order_by('-voucher_date', '-id'))
 
-    academy_names = Academy.objects.order_by('-name').values_list('name', flat=True)
-    if not all_branches:
-        academy_names = academy_names.filter(branch=active_branch)
-    supply_rows = _treasury_supply_rows(
-        [voucher for voucher in vouchers if voucher.voucher_type == FinancialVoucher.TYPE_SUPPLY],
-        academy_names,
-    )
-    disbursement_rows = _treasury_disbursement_rows([
+    supply_vouchers = [
+        voucher for voucher in vouchers
+        if voucher.voucher_type == FinancialVoucher.TYPE_SUPPLY
+    ]
+    disbursement_vouchers = [
         voucher for voucher in vouchers
         if voucher.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT
-    ])
-    supply_total = sum(int(row['amount'] or 0) for row in supply_rows)
-    disbursement_total = sum(int(row['amount'] or 0) for row in disbursement_rows)
+    ]
+    supply_rows = [{
+        'voucher': voucher,
+        'date': voucher.voucher_date,
+        'details': voucher.statement or voucher.get_income_source_display() or 'أمر توريد مبلغ مالي',
+        'amount': voucher.amount,
+    } for voucher in supply_vouchers]
+    disbursement_rows = [{
+        'voucher': voucher,
+        'date': voucher.voucher_date,
+        'details': voucher.statement or (
+            voucher.expense_category.name if voucher.expense_category else 'أمر صرف مبلغ مالي'
+        ),
+        'amount': voucher.amount,
+    } for voucher in disbursement_vouchers]
+    supply_total = sum(int(voucher.amount or 0) for voucher in supply_vouchers)
+    disbursement_total = sum(int(voucher.amount or 0) for voucher in disbursement_vouchers)
     return render(request, 'academies/treasury_reports.html', {
         'report_type': report_type,
         'period_mode': period_mode,
@@ -6802,8 +6811,6 @@ def treasury_monthly_report(request):
         'active_branch_is_all': all_branches,
         'supply_rows': supply_rows,
         'disbursement_rows': disbursement_rows,
-        'supply_groups': _treasury_group_rows(supply_rows),
-        'disbursement_groups': _treasury_group_rows(disbursement_rows),
         'supply_total': supply_total,
         'disbursement_total': disbursement_total,
         'treasury_balance': supply_total - disbursement_total,

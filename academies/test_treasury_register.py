@@ -151,7 +151,8 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(report, 'سنة ميلادية')
         self.assertContains(report, 'فترة محددة')
         self.assertContains(report, '10/11/2026')
-        self.assertContains(report, 'نوع المبلغ: إيجار شهري')
+        self.assertContains(report, 'توريد أكاديمية')
+        self.assertContains(report, 'من أوامر التوريد فقط')
         self.assertEqual(report.context['supply_total'], 2500)
         self.assertEqual(report.context['disbursement_total'], 700)
 
@@ -173,6 +174,15 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(treasury, 'إجمالي المبالغ المصروفة')
         self.assertContains(treasury, 'الفرق')
         self.assertEqual(treasury.context['treasury_balance'], 1800)
+
+        self.supply.academy_allocations.update(amount=2400)
+        order_based = self.client.get(reverse('treasury_monthly_report'), {
+            'report_type': 'treasury', 'period_mode': 'month',
+            'month': '2026-11', 'branch_id': 'all',
+        })
+        self.assertEqual(order_based.context['supply_total'], 2500)
+        self.assertEqual(order_based.context['disbursement_total'], 700)
+        self.assertEqual(order_based.context['treasury_balance'], 1800)
 
     def test_disbursement_form_requires_and_saves_registered_expense_category(self):
         create_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_DISBURSEMENT])
