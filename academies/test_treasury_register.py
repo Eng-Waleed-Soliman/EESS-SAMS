@@ -138,28 +138,41 @@ class TreasuryRegisterTests(TestCase):
         self.assertContains(expenses, '700')
         self.assertNotContains(expenses, 'أكاديمية أبطال')
 
-    def test_monthly_report_groups_supply_and_disbursement_by_item(self):
+    def test_treasury_reports_support_month_year_and_custom_periods(self):
         report = self.client.get(reverse('treasury_monthly_report'), {
+            'report_type': 'supply', 'period_mode': 'month',
             'month': '2026-11', 'branch_id': 'all',
         })
         self.assertEqual(report.status_code, 200)
-        self.assertContains(report, 'التقرير الشهري المجمع لأوامر التوريد والصرف')
-        self.assertContains(report, 'أوامر التوريد')
-        self.assertContains(report, 'أوامر الصرف')
-        self.assertContains(report, self.academy.name)
-        self.assertContains(report, self.expense_category.name)
+        self.assertContains(report, 'تقارير الخزينة')
+        self.assertContains(report, 'المبالغ الموردة')
+        self.assertContains(report, 'المبالغ المصروفة')
+        self.assertContains(report, 'شهر ميلادي')
+        self.assertContains(report, 'سنة ميلادية')
+        self.assertContains(report, 'فترة محددة')
+        self.assertContains(report, '10/11/2026')
         self.assertContains(report, 'نوع المبلغ: إيجار شهري')
-        self.assertContains(report, 'صيانة الملعب')
-        self.assertContains(report, 'إجمالي البند: 2500')
-        self.assertContains(report, 'إجمالي البند: 700')
-        self.assertContains(report, 'printTreasuryMonthlyReport()')
-        self.assertContains(report, 'data-report-target="supplyOrdersSection"')
-        self.assertContains(report, 'data-report-target="disbursementOrdersSection"')
-        self.assertContains(report, 'id="supplyOrdersSection"')
-        self.assertContains(report, 'id="disbursementOrdersSection"')
-        self.assertContains(report, 'showMonthlyReportSection')
         self.assertEqual(report.context['supply_total'], 2500)
         self.assertEqual(report.context['disbursement_total'], 700)
+
+        annual_expenses = self.client.get(reverse('treasury_monthly_report'), {
+            'report_type': 'disbursement', 'period_mode': 'year',
+            'year': '2026', 'branch_id': 'all',
+        })
+        self.assertContains(annual_expenses, 'تقرير المبالغ المصروفة')
+        self.assertContains(annual_expenses, 'صيانة الملعب')
+        self.assertContains(annual_expenses, '12/11/2026')
+
+        treasury = self.client.get(reverse('treasury_monthly_report'), {
+            'report_type': 'treasury', 'period_mode': 'custom',
+            'date_from': '2026-11-10', 'date_to': '2026-11-12',
+            'branch_id': 'all',
+        })
+        self.assertContains(treasury, 'تقرير الخزينة')
+        self.assertContains(treasury, 'إجمالي المبالغ الموردة')
+        self.assertContains(treasury, 'إجمالي المبالغ المصروفة')
+        self.assertContains(treasury, 'الفرق')
+        self.assertEqual(treasury.context['treasury_balance'], 1800)
 
     def test_disbursement_form_requires_and_saves_registered_expense_category(self):
         create_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_DISBURSEMENT])
@@ -224,10 +237,11 @@ class TreasuryRegisterTests(TestCase):
         self.assertIn('انتقالات: 800 جنيه', voucher.statement)
 
         report = self.client.get(reverse('treasury_monthly_report'), {
+            'report_type': 'disbursement', 'period_mode': 'month',
             'month': '2026-11', 'branch_id': 'all',
         })
-        self.assertContains(report, 'إجمالي البند: 3200')
-        self.assertContains(report, 'إجمالي البند: 800')
+        self.assertContains(report, 'مشتروات أصناف الكافيتريا: 3,200 جنيه')
+        self.assertContains(report, 'انتقالات: 800 جنيه')
         self.assertEqual(report.context['disbursement_total'], 4700)
 
         supply_url = reverse('financial_voucher_create', args=[FinancialVoucher.TYPE_SUPPLY])

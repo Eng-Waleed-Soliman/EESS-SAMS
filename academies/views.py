@@ -6727,7 +6727,44 @@ def treasury_monthly_report(request):
     denied = _voucher_access_or_redirect(request)
     if denied:
         return denied
-    _, _, start, end, month_value = _month_bounds(request.GET.get('month'))
+    today = date.today()
+    report_type = request.GET.get('report_type', FinancialVoucher.TYPE_SUPPLY)
+    if report_type not in {
+        FinancialVoucher.TYPE_SUPPLY,
+        FinancialVoucher.TYPE_DISBURSEMENT,
+        'treasury',
+    }:
+        report_type = FinancialVoucher.TYPE_SUPPLY
+
+    period_mode = request.GET.get('period_mode', 'month')
+    if period_mode not in {'month', 'year', 'custom'}:
+        period_mode = 'month'
+
+    _, _, month_start, month_end, month_value = _month_bounds(request.GET.get('month'))
+    try:
+        selected_year = int(request.GET.get('year', today.year))
+        if selected_year < 2000 or selected_year > 2100:
+            raise ValueError
+    except (TypeError, ValueError):
+        selected_year = today.year
+
+    date_from_value = request.GET.get('date_from', month_start.isoformat())
+    date_to_value = request.GET.get('date_to', month_end.isoformat())
+    if period_mode == 'year':
+        start, end = date(selected_year, 1, 1), date(selected_year, 12, 31)
+    elif period_mode == 'custom':
+        try:
+            start = date.fromisoformat(date_from_value)
+            end = date.fromisoformat(date_to_value)
+        except (TypeError, ValueError):
+            start, end = month_start, month_end
+            date_from_value, date_to_value = start.isoformat(), end.isoformat()
+        if start > end:
+            start, end = end, start
+            date_from_value, date_to_value = start.isoformat(), end.isoformat()
+    else:
+        start, end = month_start, month_end
+
     active_branch, all_branches = selected_branch(request)
     vouchers = FinancialVoucher.objects.select_related(
         'created_by', 'reviewed_by', 'expense_category',
@@ -6749,15 +6786,28 @@ def treasury_monthly_report(request):
         voucher for voucher in vouchers
         if voucher.voucher_type == FinancialVoucher.TYPE_DISBURSEMENT
     ])
-    return render(request, 'academies/treasury_monthly_report.html', {
+    supply_total = sum(int(row['amount'] or 0) for row in supply_rows)
+    disbursement_total = sum(int(row['amount'] or 0) for row in disbursement_rows)
+    return render(request, 'academies/treasury_reports.html', {
+        'report_type': report_type,
+        'period_mode': period_mode,
         'month_value': month_value,
+        'selected_year': selected_year,
+        'date_from_value': date_from_value,
+        'date_to_value': date_to_value,
+        'period_start': start,
+        'period_end': end,
+        'year_choices': range(today.year - 7, today.year + 2),
         'active_branch': active_branch,
         'active_branch_is_all': all_branches,
+        'supply_rows': supply_rows,
+        'disbursement_rows': disbursement_rows,
         'supply_groups': _treasury_group_rows(supply_rows),
         'disbursement_groups': _treasury_group_rows(disbursement_rows),
-        'supply_total': sum(int(row['amount'] or 0) for row in supply_rows),
-        'disbursement_total': sum(int(row['amount'] or 0) for row in disbursement_rows),
-        'print_date': date.today(),
+        'supply_total': supply_total,
+        'disbursement_total': disbursement_total,
+        'treasury_balance': supply_total - disbursement_total,
+        'print_date': today,
     })
 
 
