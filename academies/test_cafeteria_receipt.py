@@ -45,6 +45,8 @@ class CafeteriaInvoiceTests(TestCase):
         self.assertContains(response, 'فاتورة بيع أصناف')
         self.assertContains(response, 'إجمالي الفاتورة')
         self.assertContains(response, '90 جنيه')
+        self.assertContains(response, 'class="invoice-cafe-meta"')
+        self.assertNotContains(response, 'class="invoice-meta-line"')
         self.assertNotContains(response, 'توقيع المستلم')
         self.assertContains(response, 'توقيع مسئول الكافيتريا')
         self.assertContains(response, 'الشركة المصرية الإنجليزية')
