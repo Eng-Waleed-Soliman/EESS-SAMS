@@ -16,7 +16,6 @@
       <a class="btn" href="{% url 'cafe_orders' %}">الأوردرات</a>
       <a class="btn" href="{% url 'cafe_inventory' %}">الجرد</a>
       <a class="btn" href="{% url 'cafe_hospitality_list' %}">الضيافة</a>
-      <a class="btn" href="{% url 'cafe_receipt_print' %}">طباعة ريسيت</a>
     </div>
   </details>
   <div class="cafe-brand-banner" aria-label="TIME OUT Café - Eat, Drink, Recharge">
@@ -122,6 +121,7 @@
         <div class="d-flex gap-2 justify-content-end flex-wrap">
           <button type="button" class="btn btn-secondary" id="clearOrder">تفريغ الأوردر</button>
           <button type="button" class="btn" id="hospitalityOrder">ضيافة</button>
+          <button type="submit" class="btn" id="printInvoice" formaction="{% url 'cafe_order_invoice' %}" formmethod="post" formtarget="_blank">طباعة فاتورة</button>
           <button type="button" class="btn" id="checkoutOrder">Checkout</button>
         </div>
       </div>
@@ -787,7 +787,7 @@ if(quickSaleForm){
   quickSaleForm.addEventListener('submit', function(event){
     if(orderItems.length === 0){
       event.preventDefault();
-      stockInfo.textContent = 'أضف صنف واحد على الأقل للأوردر قبل Checkout.';
+      stockInfo.textContent = 'أضف صنف واحد على الأقل للأوردر قبل المتابعة.';
       return;
     }
     renderOrder();

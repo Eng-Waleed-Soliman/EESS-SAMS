@@ -4104,48 +4104,65 @@ def cafe_sale_list(request):
 
 
 @login_required
-def cafe_receipt_print(request):
+def cafe_order_invoice(request):
+    if request.method != 'POST':
+        messages.info(request, 'أضف الأصناف إلى الأوردر ثم اضغط على طباعة فاتورة.')
+        return redirect('cafe_sale_list')
+
     active_branch, all_branches = selected_branch(request)
-    items = (
+    allowed_items = (
         CafeteriaItem.objects.filter(is_active=True)
         .filter(Q(category__show_in_sales=True) | Q(category__isnull=True))
         .exclude(category__name__iexact='الخامات')
         .select_related('category')
-        .defer('image_data', 'category__image_data')
-        .order_by('category__code', 'code', 'name')
     )
     if not all_branches:
-        items = items.filter(branch=active_branch)
+        allowed_items = allowed_items.filter(branch=active_branch)
 
-    selected_item = None
-    receipt_price = 0
-    receipt_quantity = 1
-    receipt_total = 0
-    receipt_error = ''
-    show_receipt = False
-    if request.method == 'POST':
+    try:
+        raw_rows = json.loads(request.POST.get('order_items') or '[]')
+    except json.JSONDecodeError:
+        raw_rows = []
+
+    invoice_rows = []
+    invoice_total = 0
+    for raw_row in raw_rows:
         try:
-            selected_item = items.get(pk=int(request.POST.get('item') or 0))
-            receipt_price = int(request.POST.get('price') or 0)
-            receipt_quantity = int(request.POST.get('quantity') or 1)
-            if receipt_price <= 0 or receipt_quantity <= 0:
-                raise ValueError
-            receipt_total = receipt_price * receipt_quantity
-            show_receipt = True
-        except (CafeteriaItem.DoesNotExist, TypeError, ValueError):
-            receipt_error = 'اختر صنفًا صحيحًا، واكتب سعرًا وكمية أكبر من صفر.'
+            item = allowed_items.get(pk=int(raw_row.get('item_id') or 0))
+            quantity = max(1, int(raw_row.get('quantity') or 1))
+            unit_price = max(0, int(raw_row.get('unit_price') or 0))
+            addon_quantity = max(0, int(raw_row.get('addon_quantity') or 0))
+            addon_price = max(0, int(raw_row.get('addon_unit_price') or 0))
+        except (CafeteriaItem.DoesNotExist, TypeError, ValueError, AttributeError):
+            continue
 
-    receipt_time = timezone.localtime()
-    return render(request, 'academies/cafe_receipt_print.html', {
-        'items': items,
-        'selected_item': selected_item,
-        'receipt_price': receipt_price,
-        'receipt_quantity': receipt_quantity,
-        'receipt_total': receipt_total,
-        'receipt_error': receipt_error,
-        'show_receipt': show_receipt,
-        'receipt_date': receipt_time.date(),
-        'receipt_number': f'R-{receipt_time:%Y%m%d%H%M%S}',
+        item_total = (
+            (quantity * unit_price) // 1000
+            if item.item_type == CafeteriaItem.TYPE_WEIGHT
+            else quantity * unit_price
+        )
+        line_total = item_total + (addon_quantity * addon_price)
+        invoice_rows.append({
+            'serial': len(invoice_rows) + 1,
+            'name': item.name,
+            'addon_name': str(raw_row.get('addon_name') or '').strip(),
+            'unit_price': unit_price,
+            'quantity': quantity,
+            'unit_label': item.unit_label,
+            'total': line_total,
+        })
+        invoice_total += line_total
+
+    if not invoice_rows:
+        messages.error(request, 'أضف صنفًا واحدًا على الأقل إلى الأوردر قبل طباعة الفاتورة.')
+        return redirect('cafe_sale_list')
+
+    invoice_time = timezone.localtime()
+    return render(request, 'academies/cafe_order_invoice.html', {
+        'invoice_rows': invoice_rows,
+        'invoice_total': invoice_total,
+        'invoice_date': invoice_time.date(),
+        'invoice_number': f'INV-{invoice_time:%Y%m%d%H%M%S}',
         'active_branch': active_branch,
         'active_branch_is_all': all_branches,
     })
