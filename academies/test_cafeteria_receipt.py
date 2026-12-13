@@ -45,8 +45,10 @@ class CafeteriaInvoiceTests(TestCase):
         self.assertContains(response, 'فاتورة بيع أصناف')
         self.assertContains(response, 'إجمالي الفاتورة')
         self.assertContains(response, '90 جنيه')
-        self.assertContains(response, 'توقيع المستلم')
+        self.assertNotContains(response, 'توقيع المستلم')
         self.assertContains(response, 'توقيع مسئول الكافيتريا')
+        self.assertContains(response, 'الشركة المصرية الإنجليزية')
+        self.assertContains(response, 'للخدمات الرياضية')
         self.assertEqual(self.item.sales.count(), 0)
         self.assertEqual(second_item.sales.count(), 0)
 
