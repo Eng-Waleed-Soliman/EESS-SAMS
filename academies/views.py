@@ -4104,6 +4104,54 @@ def cafe_sale_list(request):
 
 
 @login_required
+def cafe_receipt_print(request):
+    active_branch, all_branches = selected_branch(request)
+    items = (
+        CafeteriaItem.objects.filter(is_active=True)
+        .filter(Q(category__show_in_sales=True) | Q(category__isnull=True))
+        .exclude(category__name__iexact='الخامات')
+        .select_related('category')
+        .defer('image_data', 'category__image_data')
+        .order_by('category__code', 'code', 'name')
+    )
+    if not all_branches:
+        items = items.filter(branch=active_branch)
+
+    selected_item = None
+    receipt_price = 0
+    receipt_quantity = 1
+    receipt_total = 0
+    receipt_error = ''
+    show_receipt = False
+    if request.method == 'POST':
+        try:
+            selected_item = items.get(pk=int(request.POST.get('item') or 0))
+            receipt_price = int(request.POST.get('price') or 0)
+            receipt_quantity = int(request.POST.get('quantity') or 1)
+            if receipt_price <= 0 or receipt_quantity <= 0:
+                raise ValueError
+            receipt_total = receipt_price * receipt_quantity
+            show_receipt = True
+        except (CafeteriaItem.DoesNotExist, TypeError, ValueError):
+            receipt_error = 'اختر صنفًا صحيحًا، واكتب سعرًا وكمية أكبر من صفر.'
+
+    receipt_time = timezone.localtime()
+    return render(request, 'academies/cafe_receipt_print.html', {
+        'items': items,
+        'selected_item': selected_item,
+        'receipt_price': receipt_price,
+        'receipt_quantity': receipt_quantity,
+        'receipt_total': receipt_total,
+        'receipt_error': receipt_error,
+        'show_receipt': show_receipt,
+        'receipt_date': receipt_time.date(),
+        'receipt_number': f'R-{receipt_time:%Y%m%d%H%M%S}',
+        'active_branch': active_branch,
+        'active_branch_is_all': all_branches,
+    })
+
+
+@login_required
 def cafe_hospitality_list(request):
     active_branch, all_branches = selected_branch(request)
     if request.method == 'POST':

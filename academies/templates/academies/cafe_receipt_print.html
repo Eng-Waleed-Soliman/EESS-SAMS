@@ -1,0 +1,92 @@
+{% extends 'academies/base.html' %}
+{% block content %}
+<div class="receipt-page-title no-print">
+  <div><h3>طباعة ريسيت</h3><p>اختر الصنف والسعر ثم اعرض الريسيت قبل الطباعة.</p></div>
+  <a class="btn" href="{% url 'cafe_sale_list' %}">رجوع إلى شاشة البيع</a>
+</div>
+
+<section class="receipt-builder card p-4 mb-4 no-print">
+  {% if receipt_error %}<div class="alert alert-danger mb-3">{{ receipt_error }}</div>{% endif %}
+  <form method="post" id="receiptForm" class="row g-3 align-items-end">
+    {% csrf_token %}
+    <div class="col-lg-6">
+      <label class="form-label fw-bold" for="receiptItem">الصنف</label>
+      <select class="form-select" id="receiptItem" name="item" required>
+        <option value="">اختر الصنف</option>
+        {% for item in items %}<option value="{{ item.pk }}" data-price="{{ item.sale_price }}" {% if selected_item and selected_item.pk == item.pk %}selected{% endif %}>{{ item.name }}{% if item.category %} — {{ item.category.name }}{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-bold" for="receiptPrice">السعر</label>
+      <input class="form-control" id="receiptPrice" name="price" type="number" min="1" step="1" value="{{ receipt_price|default:'' }}" required>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-bold" for="receiptQuantity">الكمية</label>
+      <input class="form-control" id="receiptQuantity" name="quantity" type="number" min="1" step="1" value="{{ receipt_quantity }}" required>
+    </div>
+    <div class="col-12 d-flex justify-content-end">
+      <button class="btn btn-primary" type="submit">عرض الريسيت</button>
+    </div>
+  </form>
+</section>
+
+{% if show_receipt %}
+<div class="receipt-preview-actions no-print">
+  <span>معاينة الريسيت جاهزة للطباعة على ورق A4.</span>
+  <button class="btn btn-success" type="button" onclick="printCafeReceipt()">طباعة الريسيت</button>
+</div>
+
+<article class="a4-receipt" id="cafeReceipt">
+  <header class="receipt-header">
+    <div class="company-logo-area">
+      {% if app_settings and app_settings.company_logo_name %}<img src="{% url 'persistent_media' 'branding' app_settings.pk 'company_logo' %}" alt="لوجو الشركة">
+      {% elif app_settings and app_settings.company_logo %}<img src="{{ app_settings.company_logo.url }}" alt="لوجو الشركة">
+      {% else %}<div class="company-logo-fallback">EESS</div>{% endif %}
+      <small>{{ app_settings.company_name_ar|default:'الشركة المصرية الإنجليزية للخدمات الرياضية' }}</small>
+    </div>
+    <div class="cafe-receipt-logo" aria-label="TIME OUT Café">
+      <div><span class="time">TIME</span><span class="out">OUT</span></div>
+      <b>CAFÉ</b>
+      <small>EAT • DRINK • RECHARGE</small>
+    </div>
+    <div class="receipt-meta">
+      <strong>ريسيت كافيتريا</strong>
+      <span>رقم: {{ receipt_number }}</span>
+      <span>التاريخ: {{ receipt_date|date:'d/m/Y' }}</span>
+    </div>
+  </header>
+
+  <div class="receipt-heading">
+    <h1>إيصال بيع</h1>
+    <p>نشكركم لاختيار TIME OUT CAFÉ</p>
+  </div>
+
+  <table class="receipt-items-table">
+    <thead><tr><th>م</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+    <tbody><tr><td>1</td><td>{{ selected_item.name }}</td><td>{{ receipt_quantity }}</td><td>{{ receipt_price }}</td><td>{{ receipt_total }}</td></tr></tbody>
+  </table>
+
+  <div class="receipt-total-box"><span>الإجمالي المستحق</span><strong>{{ receipt_total }} جنيه</strong></div>
+
+  <footer class="receipt-footer">
+    <p>هذا الإيصال للطباعة فقط ولا يقوم بتسجيل حركة بيع أو تغيير المخزون.</p>
+    <div><span>توقيع المستلم</span><span>توقيع مسؤول الكافيتريا</span></div>
+  </footer>
+</article>
+{% endif %}
+
+<style>
+.receipt-page-title{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px}.receipt-page-title h3{margin-bottom:6px}.receipt-page-title p{margin:0;color:#64748b;font-weight:700}.receipt-builder{max-width:1050px;margin-inline:auto}.receipt-preview-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1000px;margin:0 auto 18px;padding:14px 18px;background:#e0f2fe;border:1px solid #38bdf8;border-radius:14px;font-weight:800}.a4-receipt{width:210mm;min-height:297mm;margin:0 auto;background:#fff;color:#111827;padding:16mm 15mm;box-shadow:0 18px 45px rgba(15,23,42,.18);border:1px solid #dbe5f1;direction:rtl}.receipt-header{display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:center;gap:14px;padding-bottom:13mm;border-bottom:2px solid #1d4ed8;direction:ltr}.company-logo-area{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:7px;direction:rtl}.company-logo-area img{width:90px;height:74px;object-fit:contain}.company-logo-area small{font-size:12px;font-weight:800;max-width:170px}.company-logo-fallback{display:grid;place-items:center;width:88px;height:68px;border:2px solid #2563eb;border-radius:12px;color:#1d4ed8;font-size:26px;font-weight:900}.cafe-receipt-logo{text-align:center;direction:ltr}.cafe-receipt-logo>div{font-family:Arial,sans-serif;font-size:36px;font-weight:1000;font-style:italic;letter-spacing:-2px;line-height:1}.cafe-receipt-logo .time{color:#1e293b}.cafe-receipt-logo .out{color:#2563eb;margin-left:5px}.cafe-receipt-logo b{display:block;color:#0369a1;letter-spacing:8px;font:800 18px Arial,sans-serif;margin-top:7px}.cafe-receipt-logo small{display:block;font:700 9px Arial,sans-serif;letter-spacing:3px;margin-top:8px}.receipt-meta{display:flex;flex-direction:column;gap:7px;text-align:right;direction:rtl}.receipt-meta strong{font-size:22px;color:#1d4ed8}.receipt-meta span{font-weight:800;font-size:14px}.receipt-heading{text-align:center;margin:15mm 0 8mm}.receipt-heading h1{margin:0 0 8px;font-size:30px;font-weight:900}.receipt-heading p{margin:0;color:#64748b;font-weight:700}.receipt-items-table{width:100%;border-collapse:collapse;text-align:center;font-size:17px}.receipt-items-table th{background:#1d4ed8;color:#fff;padding:14px 10px}.receipt-items-table td{padding:17px 10px;border:1px solid #cbd5e1;font-weight:800}.receipt-total-box{display:flex;justify-content:space-between;align-items:center;margin:11mm 0 0 auto;width:55%;padding:16px 20px;background:#eff6ff;border:2px solid #60a5fa;border-radius:12px;font-size:20px;font-weight:900}.receipt-total-box strong{color:#1d4ed8;font-size:24px}.receipt-footer{margin-top:45mm;border-top:1px solid #94a3b8;padding-top:8mm}.receipt-footer>p{text-align:center;color:#64748b;font-size:13px}.receipt-footer>div{display:flex;justify-content:space-between;margin-top:20mm;font-weight:900}.receipt-footer>div span{min-width:180px;text-align:center;border-top:1px solid #0f172a;padding-top:8px}
+@media(max-width:900px){.a4-receipt{width:100%;min-height:auto;padding:25px}.receipt-header{grid-template-columns:1fr;text-align:center}.company-logo-area,.receipt-meta{align-items:center;text-align:center}.receipt-total-box{width:100%}.receipt-footer{margin-top:25mm}}
+@media print{@page{size:A4 portrait;margin:0}.sidebar,.no-print,.global-messages{display:none!important}html,body{background:#fff!important}main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}.container-fluid,.container-fluid>.row{margin:0!important;padding:0!important}.a4-receipt{width:210mm;min-height:297mm;margin:0;box-shadow:none;border:0;padding:16mm 15mm;page-break-after:avoid}.receipt-footer{margin-top:45mm}}
+</style>
+<script>
+(function(){
+  const item=document.getElementById('receiptItem');
+  const price=document.getElementById('receiptPrice');
+  if(!item||!price)return;
+  item.addEventListener('change',function(){const option=item.options[item.selectedIndex];price.value=option&&option.dataset.price?option.dataset.price:'';});
+})();
+function printCafeReceipt(){const oldTitle=document.title;document.title='ريسيت كافيتريا - {{ selected_item.name|escapejs }}';window.print();window.setTimeout(function(){document.title=oldTitle;},500);}
+</script>
+{% endblock %}
