@@ -3722,17 +3722,25 @@ class ApplicationFlowsTests(TestCase):
         self.assertContains(response, 'إجمالي السنة')
         self.assertContains(response, 'الإجمالي العام')
         self.assertContains(response, 'يوليو 2026')
+        self.assertContains(response, 'سجل صرف جاري المساهمين')
+        self.assertContains(response, '<th>النصيب المستحق</th>', html=True)
+        self.assertContains(response, '<th>إجمالي المصروف</th>', html=True)
+        self.assertContains(response, '<th>المتبقي</th>', html=True)
         self.assertEqual(response.context['shareholder_profit_total'], -1000)
         self.assertEqual(response.context['shareholder_profit_rows'][0]['shareholder'], shareholder)
         self.assertEqual(response.context['shareholder_profit_rows'][0]['profit_share'], -100)
 
-        yearly_response = self.client.get(reverse('shareholder_list'), {
-            'profit_scope': 'year', 'profit_year': 2026,
-        })
-        self.assertEqual(yearly_response.context['shareholder_profit_total'], -1500)
-        self.assertEqual(yearly_response.context['shareholder_profit_rows'][0]['profit_share'], -150)
-        total_response = self.client.get(reverse('shareholder_list'), {'profit_scope': 'all'})
-        self.assertEqual(total_response.context['shareholder_profit_total'], -1500)
+        with patch(
+            'academies.views._month_financial_summary',
+            side_effect=AssertionError('year/all totals must use the range calculation'),
+        ):
+            yearly_response = self.client.get(reverse('shareholder_list'), {
+                'profit_scope': 'year', 'profit_year': 2026,
+            })
+            self.assertEqual(yearly_response.context['shareholder_profit_total'], -1500)
+            self.assertEqual(yearly_response.context['shareholder_profit_rows'][0]['profit_share'], -150)
+            total_response = self.client.get(reverse('shareholder_list'), {'profit_scope': 'all'})
+            self.assertEqual(total_response.context['shareholder_profit_total'], -1500)
 
         withdrawal_url = reverse('shareholder_profit_withdrawal_create')
         withdrawal_page = self.client.get(withdrawal_url)
@@ -3764,8 +3772,13 @@ class ApplicationFlowsTests(TestCase):
         self.assertEqual(updated.context['shareholder_profit_rows'][0]['withdrawn_amount'], Decimal('250'))
         self.assertEqual(updated.context['shareholder_profit_rows'][0]['profit_share'], Decimal('750'))
         withdrawal = ShareholderProfitWithdrawal.objects.get()
+        self.assertEqual(
+            list(updated.context['shareholder_current_account_entries']),
+            [withdrawal],
+        )
         self.assertContains(updated, 'تاريخ الصرف')
         self.assertContains(updated, '15/07/2026')
+        self.assertContains(updated, shareholder.name)
         self.assertContains(updated, 'class="shareholder-withdrawal-menu"')
         self.assertContains(updated, reverse('shareholder_profit_withdrawal_update', args=[withdrawal.pk]))
         self.assertContains(updated, reverse('shareholder_profit_withdrawal_delete', args=[withdrawal.pk]))

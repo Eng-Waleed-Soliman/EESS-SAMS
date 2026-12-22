@@ -2115,6 +2115,60 @@ def _legacy_daily_income(request):
     })
 
 
+def _shareholder_profit_total(period_start, period_end):
+    """Calculate distributable profit for a date range without rebuilding every month."""
+    academy_income = AcademyMonthlyRentPayment.objects.filter(
+        month__range=(period_start.replace(day=1), period_end)
+    ).aggregate(total=Sum('supplied_amount'))['total'] or 0
+    daily_booking_income = DailyBookingCheckout.objects.filter(
+        income_date__range=(period_start, period_end)
+    ).aggregate(total=Sum('total_amount'))['total'] or 0
+
+    cafeteria_sales = CafeteriaSale.objects.filter(
+        sale_date__range=(period_start, period_end)
+    ).select_related('item').defer('item__image_data')
+    cafeteria_income = sum(sale.total_amount for sale in cafeteria_sales)
+
+    cafeteria_purchases = CafeteriaPurchase.objects.filter(
+        purchase_date__range=(period_start, period_end)
+    ).select_related('item').defer('item__image_data')
+    cafeteria_stock_purchases = sum(
+        purchase.total_amount for purchase in cafeteria_purchases
+    )
+    cafeteria_operating_expenses = CafeteriaOperatingExpense.objects.filter(
+        expense_date__range=(period_start, period_end)
+    ).aggregate(total=Sum('amount'))['total'] or 0
+
+    monthly_expense_rows = list(
+        MonthlyExpense.objects.filter(
+            expense_month__range=(period_start, period_end)
+        ).select_related('category')
+    )
+    categorized_cafeteria_purchases = _cafeteria_purchase_expense_rows(
+        monthly_expense_rows
+    )
+    categorized_cafeteria_purchase_total = sum(
+        int(expense.amount or 0) for expense in categorized_cafeteria_purchases
+    )
+    monthly_expenses = (
+        sum(int(expense.amount or 0) for expense in monthly_expense_rows)
+        - categorized_cafeteria_purchase_total
+    )
+    daily_expenses = DailyExpense.objects.filter(
+        expense_date__range=(period_start, period_end)
+    ).aggregate(total=Sum('amount'))['total'] or 0
+
+    return _income_statement_totals(
+        academy_income,
+        daily_booking_income,
+        cafeteria_income,
+        monthly_expenses,
+        daily_expenses,
+        cafeteria_stock_purchases + categorized_cafeteria_purchase_total,
+        cafeteria_operating_expenses,
+    )['net_profit']
+
+
 @login_required
 def shareholder_list(request):
     profile = _ensure_user_profile(request.user)
@@ -2165,34 +2219,40 @@ def shareholder_list(request):
     if profit_scope not in {'month', 'year', 'all'}:
         profit_scope = 'month'
     if profit_scope == 'all':
-        profit_periods = [
-            (year, month) for year in sorted(financial_years) for month in range(1, 13)
-        ]
+        first_year = min(financial_years)
+        last_year = max(financial_years)
+        profit_period_start = date(first_year, 1, 1)
+        profit_period_end = date(last_year, 12, 31)
         profit_period_label = 'الإجمالي العام لكل السنوات'
     elif profit_scope == 'year':
-        profit_periods = [(profit_year, month) for month in range(1, 13)]
+        profit_period_start = date(profit_year, 1, 1)
+        profit_period_end = date(profit_year, 12, 31)
         profit_period_label = f'إجمالي سنة {profit_year}'
     else:
-        profit_periods = [(profit_year, profit_month)]
-        profit_period_label = f'{ARABIC_MONTH_NAMES[profit_month]} {profit_year}'
-    shareholder_profit_total = 0
-    for year, month in profit_periods:
-        period_start = date(year, month, 1)
-        period_end = date(year, month, monthrange(year, month)[1])
-        shareholder_profit_total += int(
-            _month_financial_summary(year, month, period_start, period_end)['net_profit'] or 0
+        profit_period_start = date(profit_year, profit_month, 1)
+        profit_period_end = date(
+            profit_year, profit_month, monthrange(profit_year, profit_month)[1]
         )
-    first_period_year, first_period_month = min(profit_periods)
-    last_period_year, last_period_month = max(profit_periods)
-    withdrawal_start = date(first_period_year, first_period_month, 1)
-    withdrawal_end = date(
-        last_period_year, last_period_month,
-        monthrange(last_period_year, last_period_month)[1],
-    )
+        profit_period_label = f'{ARABIC_MONTH_NAMES[profit_month]} {profit_year}'
+    if profit_scope == 'month':
+        shareholder_profit_total = int(
+            _month_financial_summary(
+                profit_year,
+                profit_month,
+                profit_period_start,
+                profit_period_end,
+            )['net_profit'] or 0
+        )
+    else:
+        shareholder_profit_total = _shareholder_profit_total(
+            profit_period_start, profit_period_end
+        )
     period_withdrawals = list(
         ShareholderProfitWithdrawal.objects.filter(
-            withdrawal_date__range=(withdrawal_start, withdrawal_end)
-        ).select_related('shareholder').order_by('-withdrawal_date', '-created_at')
+            withdrawal_date__range=(profit_period_start, profit_period_end)
+        ).select_related('shareholder', 'created_by').order_by(
+            '-withdrawal_date', '-created_at'
+        )
     )
     withdrawals_by_shareholder = {}
     withdrawn_by_shareholder = {}
@@ -2226,6 +2286,7 @@ def shareholder_list(request):
         'profit_period_label': profit_period_label,
         'shareholder_profit_total': shareholder_profit_total,
         'shareholder_profit_rows': shareholder_profit_rows,
+        'shareholder_current_account_entries': period_withdrawals,
         'can_withdraw_shareholder_profit': can_withdraw_shareholder_profit,
     })
 
